@@ -955,7 +955,7 @@
     </div>
     <div class="fan-controls" style="margin-top:10px;">
       <button class="fan-btn fan-btn-auto" id="rack-btn-auto" onclick="setRackFansAuto()">Auto</button>
-      <button class="fan-btn" id="rack-btn-0" onclick="setRackFans(0)">Off</button>
+      <button class="fan-btn" id="rack-btn-0" onclick="setRackFans(0)" title="These fans can't stop; this is their slowest speed">Min</button>
       <button class="fan-btn" id="rack-btn-25" onclick="setRackFans(25)">25%</button>
       <button class="fan-btn" id="rack-btn-50" onclick="setRackFans(50)">50%</button>
       <button class="fan-btn" id="rack-btn-75" onclick="setRackFans(75)">75%</button>
@@ -1672,7 +1672,8 @@
         stateEl.style.color = '#ef4444';
       } else {
         document.getElementById('rack-fan-speed').textContent = d.percent != null ? `${d.percent}%` : '—';
-        stateEl.textContent = d.on ? 'On' : 'Off';
+        // "Off" in HA only slows these 4-pin fans to their minimum; they never stop.
+        stateEl.textContent = d.on ? 'On' : 'Min';
         stateEl.style.color = d.on ? '#22c55e' : 'var(--muted)';
       }
       // Only a speed you pressed lights its button; on Auto, the Auto button is the lit one.
