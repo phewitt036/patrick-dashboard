@@ -345,7 +345,8 @@
     speed:    'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM13.4 10.6 18 6M3.5 19a9 9 0 1 1 17 0',
     split:    'M3 7h18M3 12h12M3 17h7',
     costs:    'M3 7h18v12H3zM3 7l2-3h14l2 3M9 12h6',
-    alert:    'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'
+    alert:    'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+    diamond:  'M12 3l9 9-9 9-9-9z'
   };
   const icon = name => {
     const s = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
@@ -707,6 +708,31 @@
             deltaLine('Same days last month', m.prior.income, m.delta, m.prior.shifts))
         : deltaLine('Same days last month', m.prior.income, m.delta, m.prior.shifts)
     ], 't-violet'));
+
+    // ---- Uber Pro -------------------------------------------------------
+    // Points decide his Pro level, and Pro pays his tuition. Uber resets them every
+    // three months, so the useful figures are how far to the next level and how
+    // many a day that takes before the period ends.
+    const p = d.uberPro;
+    if (p) {
+      const endMonth = parseDay(p.period.end).getMonth();
+      const following = MONTHS[(endMonth + 1) % 12] + '–' + MONTHS[(endMonth + 3) % 12];
+      out.push(card([
+        head('diamond', 'Uber Pro'),
+        V(plural(p.points, 'point')),
+        S(p.tier + ' by points  ·  ' + shortDay(p.period.start) + ' – ' + withYear(p.period.end) +
+          '  ·  ' + plural(p.period.daysLeft, 'day') + ' left'),
+        p.next
+          ? barRow(p.next.name + ' at ' + p.next.points.toLocaleString('en-US'),
+                   p.next.toGo.toLocaleString('en-US') + ' to go', 100 * p.points / p.next.points)
+          : T('Diamond: the top level.'),
+        p.next && p.next.perDay !== null ? T('About ' + p.next.perDay + ' a day gets there by ' + shortDay(p.period.end) + '.') : null,
+        T('Points earned now set your level for the rest of this period and for ' + following + '.'),
+        p.missingPoints ? T(plural(p.missingPoints, 'ride') + ' this period ' + (p.missingPoints === 1 ? 'has' : 'have') +
+          ' no points recorded, so the real total may be higher.') : null,
+        T('By points only. Uber also checks acceptance, cancellations, rating and Driving Insights.')
+      ].filter(Boolean), 't-blue'));
+    }
 
     // ---- per shift ------------------------------------------------------
     // The honest rate. Every shift row exists and every income record is attached

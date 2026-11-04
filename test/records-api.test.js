@@ -266,6 +266,21 @@ const eq = (label, got, want) =>
   eq('the loose record is cleaned up, so this suite can run again',
      (await DEL(`/income/${orphan.body.id}`)).status, 200);
 
+  console.log('\n--- Uber Pro on the dashboard ---');
+  const pro = (await GET('/dashboard')).body.uberPro;
+  const today = (await GET('/meta')).body.today;
+  eq('the period is the Uber Pro quarter holding today',
+     [pro.period.start, pro.period.end], Object.values(require('../routes/records').uberProPeriod(today)));
+  check('the level matches the points', pro.tiers.filter(t => pro.points >= t.points).pop().name === pro.tier,
+        `${pro.points} -> ${pro.tier}`);
+  check('to-go is what the next level needs', !pro.next || pro.next.toGo === pro.next.points - pro.points,
+        JSON.stringify(pro.next));
+  // Loose on purpose: a ride dated today would otherwise open a shift on a real database.
+  const proRide = await POST('/income', { incomeDate: today, source: 'Uber', amount: 5, uberPoints: 7, dailyCashFlowId: null });
+  eq('a ride today adds its points to the period',
+     (await GET('/dashboard')).body.uberPro.points, pro.points + 7);
+  await DEL(`/income/${proRide.body.id}`);
+
   eq('deleting the edited income record', (await DEL(`/income/${incId}`)).status, 200);
   eq('deleting it twice 404s', (await DEL(`/income/${incId}`)).status, 404);
 

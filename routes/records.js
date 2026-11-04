@@ -1255,6 +1255,55 @@ router.get('/excluded', handle(async (_req, res) => {
  *    count(*) is shifts and count(distinct shift_date) is days. Calling either
  *    "days worked" reports 39 days in a 31-day May.
  */
+// ---------------------------------------------------------------------------
+// Uber Pro
+// ---------------------------------------------------------------------------
+// From Uber's "How Uber Pro works" screen, 2026-11-03. Status rides on all five,
+// but points are the only one Patforce records, so the dashboard judges by points
+// and says so; the rest are kept here so the card can name them.
+const UBER_PRO_TIERS = [
+  { name: 'Blue',     points: 0 },
+  { name: 'Gold',     points: 25,   acceptance: 25, cancellation: 8, rating: 4.85, drivingScore: 75 },
+  { name: 'Platinum', points: 400,  acceptance: 70, cancellation: 4, rating: 4.85, drivingScore: 85 },
+  { name: 'Diamond',  points: 1000, acceptance: 70, cancellation: 4, rating: 4.85, drivingScore: 85 }
+];
+
+/** Uber Pro's fixed periods: Nov-Jan, Feb-Apr, May-Jul, Aug-Oct. */
+function uberProPeriod(todayIso) {
+  const [y, m] = todayIso.split('-').map(Number);
+  const startMonth = m === 1 ? 11 : [11, 8, 5, 2].find(s => m >= s);
+  const startYear = m === 1 ? y - 1 : y;
+  const start = new Date(Date.UTC(startYear, startMonth - 1, 1));
+  const end = new Date(Date.UTC(startYear, startMonth - 1 + 3, 0));   // day 0 = last of the month before
+  const iso = d => d.toISOString().slice(0, 10);
+  return { start: iso(start), end: iso(end) };
+}
+
+async function uberProStatus(todayIso) {
+  const { start, end } = uberProPeriod(todayIso);
+  const { rows: [r] } = await pool.query(
+    `select coalesce(sum(uber_points), 0)::int                       as points,
+            count(*)::int                                            as rides,
+            -- A cancellation can earn nothing, so it is not a gap in the count.
+            count(*) filter (where uber_points is null
+                               and coalesce(uber_level, '') <> 'Cancellation Fee')::int as missing
+       from income_record
+      where source in ('Uber', 'Uber Eats') and income_date between $1 and $2`, [start, end]);
+  const points = r.points;
+  const reached = UBER_PRO_TIERS.filter(t => points >= t.points).pop();
+  const next = UBER_PRO_TIERS.find(t => t.points > points) || null;
+  const daysLeft = Math.round((Date.parse(end) - Date.parse(todayIso)) / 86400000) + 1;
+  const toGo = next ? next.points - points : 0;
+  return {
+    period: { start, end, daysLeft },
+    points, rides: r.rides, missingPoints: r.missing,
+    tier: reached.name,
+    next: next ? { name: next.name, points: next.points, toGo,
+                   perDay: daysLeft > 0 ? Number((toGo / daysLeft).toFixed(1)) : null } : null,
+    tiers: UBER_PRO_TIERS
+  };
+}
+
 router.get('/dashboard', handle(async (_req, res) => {
   const { rows: [d] } = await pool.query(
     `select (now() at time zone $1)::date                                        as today,
@@ -1490,6 +1539,7 @@ router.get('/dashboard', handle(async (_req, res) => {
       day: iso(w.day), label: w.label, today: w.today,
       income: Number(w.income), hours: Number(w.hours)
     })),
+    uberPro: await uberProStatus(today),
     costs: {
       month: Number(sum(costCats, 'amount').toFixed(2)),
       categories: costCats,
@@ -1965,6 +2015,7 @@ module.exports.shiftForDate = shiftForDate;
 module.exports.shiftForDateOrOpen = shiftForDateOrOpen;
 module.exports.shiftForExpense = shiftForExpense;
 module.exports.weekForDate = weekForDate;
+module.exports.uberProPeriod = uberProPeriod;
 module.exports.explain = explain;
 module.exports.BadRequest = BadRequest;
 module.exports.requiredDate = requiredDate;
