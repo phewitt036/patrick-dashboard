@@ -25,6 +25,10 @@ const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2
 
 const SOURCES = ['Uber', 'Uber Eats', 'Doordash', 'other'];
 const EXPENSE_TYPES = ['Food', 'Charging', 'Toll', 'Tires', 'Maintenance', 'Other'];
+// Must match income_uber_level_valid in db/013. Patrick's list (2026-11-03);
+// "Cancellation Fee" is not a ride level but is how those records are told apart.
+const UBER_LEVELS = ['UberX', 'UberX Priority', 'Comfort', 'Comfort Electric', 'Share',
+                     'Business Comfort', 'VIP', 'Cancellation Fee'];
 
 // ---------------------------------------------------------------------------
 // Input handling
@@ -142,6 +146,9 @@ function explain(e) {
   const byConstraint = {
     income_source_valid: 'That platform is not one of the allowed values.',
     income_uber_level_requires_uber: 'An Uber level can only go on an Uber or Uber Eats record.',
+    income_uber_level_valid: `Uber level must be one of: ${UBER_LEVELS.join(', ')}.`,
+    income_uber_points_valid: 'Uber points cannot be negative.',
+    income_uber_points_requires_uber: 'Uber points can only go on an Uber or Uber Eats record.',
     income_miles_not_negative: 'Miles cannot be negative.',
     income_time_not_negative: 'Time cannot be negative.',
     expense_type_valid: 'That expense type is not one of the allowed values.',
@@ -660,9 +667,16 @@ router.post('/income/bulk-flags', handle(async (req, res) => {
 
 function incomeFields(body) {
   const source = oneOf(body.source, SOURCES, 'source');
-  const uberLevel = optionalText(body.uberLevel, 'uberLevel', 255);
+  const uberLevel = oneOf(optionalText(body.uberLevel, 'uberLevel', 255), UBER_LEVELS, 'uberLevel', { required: false });
   if (uberLevel && !['Uber', 'Uber Eats'].includes(source)) {
     throw new BadRequest('An Uber level only applies to Uber or Uber Eats.', 'uberLevel');
+  }
+  const uberPoints = optionalNumber(body.uberPoints, 'uberPoints', { min: 0 });
+  if (uberPoints !== null && !Number.isInteger(uberPoints)) {
+    throw new BadRequest('Uber points must be a whole number.', 'uberPoints');
+  }
+  if (uberPoints !== null && !['Uber', 'Uber Eats'].includes(source)) {
+    throw new BadRequest('Uber points only apply to Uber or Uber Eats.', 'uberPoints');
   }
   const fields = {
     income_date: requiredDate(body.incomeDate, 'incomeDate'),
@@ -673,6 +687,7 @@ function incomeFields(body) {
     tips: optionalNumber(body.tips, 'tips', { min: 0 }),
     surge_bonus: optionalNumber(body.surgeBonus, 'surgeBonus', { min: 0 }),
     uber_level: uberLevel,
+    uber_points: uberPoints,
     miles_driven: optionalNumber(body.milesDriven, 'milesDriven', { min: 0 }),
     total_miles: optionalNumber(body.totalMiles, 'totalMiles', { min: 0 }),
     // Minutes, as the column name says. The UI collects minutes too.
@@ -688,10 +703,16 @@ function incomeFields(body) {
   // default and an update leaves the stored value alone. occurred_at is in this
   // list because the edit form has no box for it: before, saving any edit there
   // quietly erased the delivery time Pixit had read off the screenshot.
+  // uber_points too: a Pixit correction from a screenshot read before points were
+  // asked for would otherwise erase points typed in by hand.
   for (const [key, sent] of [['occurred_at', body.occurredAt], ['is_airport', body.isAirport],
-                             ['is_reservation', body.isReservation]]) {
+                             ['is_reservation', body.isReservation], ['uber_points', body.uberPoints]]) {
     if (sent === undefined) delete fields[key];
   }
+  // ...unless the record is no longer an Uber one. Pixit strips points from a
+  // DoorDash row, so a correction from Uber to DoorDash never sends them, and
+  // keeping the stored points would trip income_uber_points_requires_uber.
+  if (!['Uber', 'Uber Eats'].includes(source)) fields.uber_points = null;
   return fields;
 }
 
@@ -996,6 +1017,8 @@ router.get('/meta', handle(async (req, res) => {
     sources: SOURCES,
     expenseTypes: EXPENSE_TYPES,
     uberLevels: levels.rows.map(r => r.level),
+    // The filter offers only levels some record carries; the form offers all of them.
+    uberLevelChoices: UBER_LEVELS,
     noLevel: NO_LEVEL,
     dateRange: bounds.rows[0],
     unlinked: unlinked.rows[0],

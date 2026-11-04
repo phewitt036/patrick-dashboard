@@ -58,14 +58,17 @@ const eq = (label, got, want) =>
   eq('expense types listed', meta.expenseTypes,
      ['Food', 'Charging', 'Toll', 'Tires', 'Maintenance', 'Other']);
   check('today resolves in Central', /^\d{4}-\d{2}-\d{2}$/.test(meta.today), meta.today);
+  eq('the form offers every Uber level', meta.uberLevelChoices,
+     ['UberX', 'UberX Priority', 'Comfort', 'Comfort Electric', 'Share', 'Business Comfort', 'VIP', 'Cancellation Fee']);
 
   console.log('\n--- income: create ---');
   const created = await POST('/income', {
     incomeDate: '2026-06-02', source: 'Uber Eats', store: 'Panera',
     amount: 9.25, tips: 4.75, surgeBonus: 1.5,
-    milesDriven: 6.4, totalMiles: 9.1, timeTakenMinutes: 27.5, uberLevel: 'UberX'
+    milesDriven: 6.4, totalMiles: 9.1, timeTakenMinutes: 27.5, uberLevel: 'UberX', uberPoints: 2
   });
   eq('created', created.status, 201);
+  eq('Uber points stored', created.body.uber_points, 2);
   eq('total_earnings computed', created.body.total_earnings, 15.5);
   eq('time kept in minutes', created.body.time_taken_minutes, 27.5);
   eq('time also offered in hours', created.body.time_taken_hours, 0.46);
@@ -80,6 +83,14 @@ const eq = (label, got, want) =>
   eq('Uber level on DoorDash rejected',
      (await POST('/income', { incomeDate: '2026-06-02', source: 'Doordash', amount: 5, uberLevel: 'UberX' })).body.error,
      'An Uber level only applies to Uber or Uber Eats.');
+  check('an Uber level off the list rejected',
+     /^uberLevel must be one of: UberX, /.test((await POST('/income', { incomeDate: '2026-06-02', source: 'Uber', amount: 5, uberLevel: 'Comfort EV' })).body.error));
+  eq('fractional Uber points rejected',
+     (await POST('/income', { incomeDate: '2026-06-02', source: 'Uber', amount: 5, uberPoints: 1.5 })).body.error,
+     'Uber points must be a whole number.');
+  eq('Uber points on DoorDash rejected',
+     (await POST('/income', { incomeDate: '2026-06-02', source: 'Doordash', amount: 5, uberPoints: 1 })).body.error,
+     'Uber points only apply to Uber or Uber Eats.');
   eq('missing amount rejected',
      (await POST('/income', { incomeDate: '2026-06-02', source: 'Uber' })).body.error,
      'amount is required');
@@ -101,6 +112,19 @@ const eq = (label, got, want) =>
   });
   eq('edit recomputes the total', edited.body.total_earnings, 16.5);
   eq('edit persisted the store', edited.body.store, 'Panera Bread');
+  eq('an edit that does not mention points keeps them', edited.body.uber_points, 2);
+  eq('an edit can clear points', (await PATCH(`/income/${incId}`, {
+    incomeDate: '2026-06-02', source: 'Uber Eats', store: 'Panera Bread', amount: 10.25,
+    tips: 4.75, surgeBonus: 1.5, milesDriven: 6.4, totalMiles: 9.1, timeTakenMinutes: 27.5,
+    uberPoints: null })).body.uber_points, null);
+  // A correction that makes it a DoorDash row never mentions points; they must go
+  // rather than trip the Uber-only constraint.
+  const pandera = { incomeDate: '2026-06-02', store: 'Panera Bread', amount: 10.25, tips: 4.75,
+                    surgeBonus: 1.5, milesDriven: 6.4, totalMiles: 9.1, timeTakenMinutes: 27.5 };
+  await PATCH(`/income/${incId}`, { ...pandera, source: 'Uber Eats', uberPoints: 2 });
+  const moved = await PATCH(`/income/${incId}`, { ...pandera, source: 'Doordash' });
+  eq('moving to DoorDash clears unsent points', [moved.status, moved.body.uber_points], [200, null]);
+  await PATCH(`/income/${incId}`, { ...pandera, source: 'Uber Eats' });
   eq('editing a missing record 404s', (await PATCH('/income/9999999', {
     incomeDate: '2026-06-02', source: 'Uber', amount: 1 })).status, 404);
   eq('non-numeric id rejected', (await PATCH('/income/1;drop table income_record', {

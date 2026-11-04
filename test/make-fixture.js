@@ -57,7 +57,7 @@ const rawIncome = [
   { d: 2, Source__c: 'Doordash',  Amount__c: 15.00, Tips__c: 8.00, Surge_Bonus__c: null, Miles_Driven__c: 11.0, Total_Miles__c: 15.5, Time_Taken__c: null, Uber_Level__c: null, Store__c: 'Panda Express' },
   // null Income_Date__c - the INC-1343 case from the vault
   { d: 2, Source__c: 'Doordash',  Amount__c: 10.75, Tips__c: 0,    Surge_Bonus__c: null, Miles_Driven__c: 4.0,  Total_Miles__c: 6.0,  Time_Taken__c: null, Uber_Level__c: null, Store__c: null, nullDate: true },
-  { d: 3, Source__c: 'Uber',      Amount__c: 5.50,  Tips__c: 1.00, Surge_Bonus__c: null, Miles_Driven__c: 2.5,  Total_Miles__c: 4.0,  Time_Taken__c: 12, Uber_Level__c: 'UberXL', Store__c: null },
+  { d: 3, Source__c: 'Uber',      Amount__c: 5.50,  Tips__c: 1.00, Surge_Bonus__c: null, Miles_Driven__c: 2.5,  Total_Miles__c: 4.0,  Time_Taken__c: 12, Uber_Level__c: 'Comfort', Store__c: null },
   // never linked to a shift
   { d: null, Source__c: 'Uber Eats', Amount__c: 4.25, Tips__c: 1.75, Surge_Bonus__c: null, Miles_Driven__c: 2.0, Total_Miles__c: 3.0, Time_Taken__c: 9, Uber_Level__c: null, Store__c: 'Subway' }
 ];

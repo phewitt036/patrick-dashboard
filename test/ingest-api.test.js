@@ -129,7 +129,7 @@ const uniq = () => `px-${Date.now().toString(36)}-${Math.random().toString(36).s
   r = await call('/income', { externalId: uniq(), incomeDate: today, source: 'Deliveroo', amount: 5 });
   eq('an unknown platform is rejected', r.status, 400);
 
-  r = await call('/income', { externalId: uniq(), incomeDate: today, source: 'Doordash', amount: 5, uberLevel: 'Gold' });
+  r = await call('/income', { externalId: uniq(), incomeDate: today, source: 'Doordash', amount: 5, uberLevel: 'UberX' });
   eq('an Uber level on a DoorDash row is rejected', r.status, 400);
 
   r = await call('/income', { externalId: uniq(), incomeDate: 'yesterday', source: 'Uber', amount: 5 });

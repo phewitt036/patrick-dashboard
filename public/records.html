@@ -1744,6 +1744,7 @@
         ['Surge bonus', i.surge_bonus === null ? '—' : money(i.surge_bonus)],
         ['Total earnings', money(i.total_earnings)],
         ['Uber level', i.uber_level],
+        ['Uber points', i.uber_points ?? (['Uber', 'Uber Eats'].includes(i.source) ? '—' : null)],
         ['Miles driven', i.miles_driven === null ? '—' : numOrDash(i.miles_driven, 1)],
         ['Time taken', i.time_taken_minutes === null ? 'not recorded' : i.time_taken_minutes + ' min'],
         ['Notes', i.notes]
@@ -2115,7 +2116,8 @@
       ['milesDriven', 'Miles driven', 'number', r.miles_driven ?? ''],
       ['totalMiles', 'Total miles', 'number', r.total_miles ?? '', false, null, 'Including the drive to pickup'],
       ['timeTakenMinutes', 'Time (minutes)', 'number', r.time_taken_minutes ?? '', false, null, 'Minutes, not hours'],
-      ['uberLevel', 'Uber level', 'text', r.uber_level ?? '', false, null, 'Uber and Uber Eats only'],
+      ['uberLevel', 'Uber level', 'select', r.uber_level ?? '', false, state.meta.uberLevelChoices || [], 'Uber and Uber Eats only'],
+      ['uberPoints', 'Uber points', 'int', r.uber_points ?? '', false, null, 'Uber Pro points from the receipt'],
       ['isAirport', 'Airport ride', 'checkbox', !!r.is_airport, false, null, 'Started or ended at an airport'],
       ['isReservation', 'Reservation', 'checkbox', !!r.is_reservation, false, null, 'Booked ahead, not a ride that popped up'],
       ['notes', 'Notes', 'textarea', r.notes ?? '']
@@ -2156,6 +2158,9 @@
       } else if (type === 'textarea') {
         input = el('textarea', { name, id: 'i-' + name, rows: 2 });
         input.value = value ?? '';
+      } else if (type === 'int') {
+        input = el('input', { type: 'number', name, id: 'i-' + name, step: '1', min: '0',
+                              inputmode: 'numeric', value: value ?? '' });
       } else {
         input = el('input', {
           type, name, id: 'i-' + name,

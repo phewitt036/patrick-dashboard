@@ -215,6 +215,18 @@ select assert_rejects('an Uber level on a DoorDash row',
   $$insert into income_record (income_date, source, amount, uber_level)
     values ('2026-05-14', 'Doordash', 10.00, 'UberX')$$);
 
+select assert_rejects('an Uber level that is not on the list',
+  $$insert into income_record (income_date, source, amount, uber_level)
+    values ('2026-05-14', 'Uber', 10.00, 'Comfort EV')$$);
+
+select assert_rejects('negative Uber points',
+  $$insert into income_record (income_date, source, amount, uber_points)
+    values ('2026-05-14', 'Uber', 10.00, -1)$$);
+
+select assert_rejects('Uber points on a DoorDash row',
+  $$insert into income_record (income_date, source, amount, uber_points)
+    values ('2026-05-14', 'Doordash', 10.00, 1)$$);
+
 select assert_rejects('an unknown expense type',
   $$insert into expense_record (expense_date, amount, type)
     values ('2026-05-14', 5.00, 'Parking')$$);

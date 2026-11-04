@@ -70,9 +70,10 @@ const eq = (label, got, want) =>
       // G: UberX the next week, clock time Tue 8:30am CDT (after the 2019-03-10 change)
       { level: 'UberX', amount: 12, tips: 3, surge: 1, driven: 6, total: 7, mins: 20,
         date: '2019-03-12', at: '2019-03-12T08:30:00-05:00' },
-      // H: a blank-string level, which is no level. No time on the screen; from Pixit
-      //    the same evening at 9:20pm CDT, so its hour is 21, approximate.
-      { level: '', amount: 6, tips: null, surge: null, driven: 2, total: 2.5, mins: 10, date: '2019-03-13',
+      // H: no level. (It was a blank string until 013's picklist made blanks
+      //    impossible.) No time on the screen; from Pixit the same evening at
+      //    9:20pm CDT, so its hour is 21, approximate.
+      { level: null, amount: 6, tips: null, surge: null, driven: 2, total: 2.5, mins: 10, date: '2019-03-13',
         ext: 'ride-mix-test-H', created: '2019-03-13T21:20:00-05:00' }
     ];
     for (const r of seed) {

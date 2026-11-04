@@ -898,12 +898,15 @@
             <div class="pixit-field-label">Uber Level</div>
             <select id="pixit-uber-level" class="pixit-select">
               <option value="">— Select —</option>
+              <!-- Must match UBER_LEVELS in routes/records.js; Patforce rejects anything else. -->
               <option value="UberX">UberX</option>
+              <option value="UberX Priority">UberX Priority</option>
               <option value="Share">Share</option>
               <option value="Comfort">Comfort</option>
               <option value="Comfort Electric">Comfort Electric</option>
               <option value="VIP">VIP</option>
               <option value="Business Comfort">Business Comfort</option>
+              <option value="Cancellation Fee">Cancellation Fee</option>
             </select>
           </div>
           <button class="pixit-btn pixit-btn-extract" id="pixit-extract-btn" onclick="pixitExtract()" disabled>
