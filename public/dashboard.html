@@ -726,7 +726,12 @@
           ? barRow(p.next.name + ' at ' + p.next.points.toLocaleString('en-US'),
                    p.next.toGo.toLocaleString('en-US') + ' to go', 100 * p.points / p.next.points)
           : T('Diamond: the top level.'),
-        p.next && p.next.perDay !== null ? T('About ' + p.next.perDay + ' a day gets there by ' + shortDay(p.period.end) + '.') : null,
+        // "0.1 a day" is not a pace anyone can picture; "one every 11 days" is.
+        p.next && p.next.perDay !== null
+          ? T((p.next.perDay >= 1 ? 'About ' + p.next.perDay + ' a day'
+                : 'About one every ' + plural(Math.floor(p.period.daysLeft / p.next.toGo), 'day'))
+              + ' gets there by ' + shortDay(p.period.end) + '.')
+          : null,
         T('Points earned now set your level for the rest of this period and for ' + following + '.'),
         p.missingPoints ? T(plural(p.missingPoints, 'ride') + ' this period ' + (p.missingPoints === 1 ? 'has' : 'have') +
           ' no points recorded, so the real total may be higher.') : null,
