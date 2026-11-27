@@ -85,5 +85,17 @@ check('unexpected tunnel is still shown under its unit name',
 check('junk entries are ignored', text(tunnelRows('x8', [null, 3, { name: 5 }], NOW)), []);
 check('healthy QUIC row is not flagged', tunnelRows('boss', [tun('closet', { active: 1, conns: [{ i: 0, proto: 'quic', pq: true }] })], NOW)[0].warn, false);
 
+// Fewer live connections (metrics) than the logs still show: the count can't say which
+// connection survived, so properties the logged connections disagree on become unknown.
+check('1 active, logs show QUIC+ML-KEM and HTTP/2 without -> both unknown',
+  text(tunnelRows('bee', [tun('storystash', { active: 1, conns: [{ i: 0, proto: 'quic', pq: true }, { i: 1, proto: 'http2', pq: false }] })], NOW)),
+  ['StoryStash · 1 active · transport unknown · ML-KEM unknown']);
+check('2 active, logs show 3 that all agree -> still confirmed',
+  text(tunnelRows('boss', [tun('closet', { active: 2, conns: [0, 1, 2].map(i => ({ i, proto: 'quic', pq: true })) })], NOW)),
+  ['Closet · 2 active · QUIC · ML-KEM configured']);
+check('1 active, logs show 2 with the same transport but mixed offers',
+  text(tunnelRows('boss', [tun('closet', { active: 1, conns: [{ i: 0, proto: 'quic', pq: true }, { i: 1, proto: 'quic', pq: null }] })], NOW)),
+  ['Closet · 1 active · QUIC · ML-KEM unknown']);
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('all passed');
