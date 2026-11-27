@@ -1509,7 +1509,27 @@
     setGauge(`${key}-disk`, (node.diskUsed / node.diskTotal) * 100, `${Math.round((node.diskUsed / node.diskTotal) * 100)}%`, `${fmtGB(node.diskTotal - node.diskUsed)} free`);
     setGauge(`${key}-temp`, node.temp == null ? 0 : (node.temp / tempMax) * 100, node.temp == null ? '—' : `${node.temp.toFixed(1)}°`, `of ${tempMax}°C`, tempColor(node.temp, meta));
 
-    document.getElementById(`${key}-up`).textContent = `up ${fmtUp(node.uptime)}`;
+    const upEl = document.getElementById(`${key}-up`);
+    upEl.textContent = `up ${fmtUp(node.uptime)}`;
+
+    // Cloudflare tunnels this node runs (node-stats, added 2026-11-26). A tunnel is only
+    // quantum-safe over QUIC with ML-KEM offered; cloudflared can drop to HTTP/2 on its
+    // own, and that is what the warning is for. Nodes without tunnels send [] or nothing.
+    const tunnels = Array.isArray(node.tunnels) ? node.tunnels : [];
+    const tunnelProblem = t =>
+      !t.running ? 'not running'
+      : t.protocol !== 'quic' ? `on ${t.protocol || 'unknown transport'}, not quantum-safe`
+      : t.pq === true ? null
+      : t.pq === false ? 'not offering quantum-safe encryption'
+      : 'quantum-safe not confirmed';
+    const bad = tunnels.filter(t => tunnelProblem(t));
+    if (tunnels.length && !bad.length) {
+      upEl.textContent += ` · ${tunnels.length} tunnel${tunnels.length > 1 ? 's' : ''} quantum-safe`;
+    }
+    if (bad.length) {
+      alertEl.textContent = '⚠ ' + bad.map(t => `${t.name} tunnel ${tunnelProblem(t)}`).join(' · ');
+      alertEl.style.display = '';
+    }
   }
 
   async function loadNodes() {
