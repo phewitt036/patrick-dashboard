@@ -1515,7 +1515,7 @@
     // Cloudflare tunnels this node runs (node-stats, added 2026-11-26). A tunnel is only
     // quantum-safe over QUIC with ML-KEM offered; cloudflared can drop to HTTP/2 on its
     // own, and that is what the warning is for. Nodes without tunnels send [] or nothing.
-    const tunnels = Array.isArray(node.tunnels) ? node.tunnels : [];
+    const tunnels = Array.isArray(node.tunnels) ? node.tunnels.filter(t => t && typeof t === 'object') : [];
     const tunnelProblem = t =>
       !t.running ? 'not running'
       : t.protocol !== 'quic' ? `on ${t.protocol || 'unknown transport'}, not quantum-safe`
