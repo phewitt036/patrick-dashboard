@@ -1573,8 +1573,10 @@
       badge.className = 'node-badge down';
       ['cpu','ram','disk','temp'].forEach(g => setGauge(`${key}-${g}`, 0, '—', ''));
       document.getElementById(`${key}-up`).textContent = '';
-      // The card already says offline; drop its tunnel rows rather than show stale ones.
+      // The card already says offline; drop its tunnel rows rather than show stale ones, and
+      // forget them so a later failed fetch can't re-draw them on an offline card.
       document.getElementById(`${key}-tunnels`).replaceChildren();
+      delete lastTunnels[key];
       if (w && w.downSince) {
         alertEl.textContent = `⚠ ${fmtDownTime(w.downSince)} · last seen ${fmtAgo(w.lastSeen)}`;
         alertEl.style.display = '';
