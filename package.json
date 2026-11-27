@@ -19,6 +19,7 @@
     "test:gig": "node test/gig-browser.test.js",
     "test:mix": "node test/ride-mix-api.test.js",
     "test:paths": "node test/paths.test.js",
+    "test:tunnels": "node test/tunnel-rows.test.js",
     "crm:install": "node scripts/install-crm.js"
   },
   "keywords": [],

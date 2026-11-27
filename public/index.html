@@ -418,6 +418,9 @@
   .mining-refresh { background: none; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 6px; font-size: 10px; cursor: pointer; letter-spacing: 1px; text-transform: uppercase; }
   .mining-refresh:hover { border-color: #f7931a; color: #f7931a; }
   .mining-rig-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; margin-top: 4px; }
+  .node-tunnels { margin-top: 6px; font-size: 10px; color: var(--muted); letter-spacing: 0.2px; }
+  .node-tunnels .tunnel-row.warn { color: #f59e0b; }
+  .node-tunnels .tunnel-row.warn::before { content: '⚠ '; }
   .rig-alert { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 8px 12px; font-size: 11px; color: #ef4444; margin-bottom: 14px; letter-spacing: 0.3px; }
   .mining-uptime { color: var(--dim); font-size: 10px; letter-spacing: 0; text-transform: none; }
 
@@ -1476,8 +1479,74 @@
         ${gaugeHtml(`${key}-temp`, 'Temp')}
       </div>
       <div class="node-mining"><span id="${key}-up"></span></div>
+      <div class="node-tunnels" id="${key}-tunnels"></div>
       <div class="rig-alert" id="${key}-alert" style="display:none;"></div>
     </div>`).join('');
+
+  // BEGIN tunnel-rows — tested by test/tunnel-rows.test.js, which loads the code between
+  // these two markers; keep it self-contained (no DOM) and keep the marker lines.
+  //
+  // One row per Cloudflare connector, from node-stats (homelab common/node-stats.sh). The
+  // wording came out of the quantum-safe review in the handoffs repo:
+  // - "N active" is cloudflared's own live count (metrics), not a log guess.
+  // - Transport and key exchange are separate. cloudflared 2026.7.3 offers ML-KEM over
+  //   HTTP/2 as well as QUIC, so HTTP/2 is flagged as a transport fallback, not as
+  //   "not quantum-safe".
+  // - "ML-KEM configured" means it was in the offered list for that connection. Which group
+  //   the edge picked isn't logged, so we don't claim more than that.
+  // - A connector we expect but can't see, or whose sample is old, is "Telemetry missing",
+  //   never assumed up or down.
+  const EXPECTED_TUNNELS = {
+    pimax: { main: 'Pixit', storystash: 'StoryStash' },
+    bee:   { storystash: 'StoryStash' },
+    boss:  { closet: 'Closet' }
+  };
+  const TUNNEL_STALE_SEC = 600;
+
+  function tunnelRows(nodeKey, tunnels, nowSec) {
+    const expected = EXPECTED_TUNNELS[nodeKey] || {};
+    const list = Array.isArray(tunnels)
+      ? tunnels.filter(t => t && typeof t === 'object' && typeof t.name === 'string') : [];
+    const byName = {};
+    for (const t of list) byName[t.name] = t;
+    const names = Object.keys(expected).concat(list.map(t => t.name).filter(n => !(n in expected)));
+    return names.map(name => {
+      const label = expected[name] || name;
+      const t = byName[name];
+      const fresh = t && typeof t.at === 'number' && nowSec - t.at <= TUNNEL_STALE_SEC;
+      if (!fresh) return { text: `${label} · Telemetry missing`, warn: true };
+      if (t.running !== true || t.active === 0) return { text: `${label} · Down · 0 active`, warn: true };
+      if (typeof t.active !== 'number') return { text: `${label} · Telemetry missing`, warn: true };
+      const conns = Array.isArray(t.conns) ? t.conns.filter(c => c && typeof c === 'object') : [];
+      const n = t.active;
+      const protos = [];
+      if (conns.some(c => c.proto === 'quic')) protos.push('QUIC');
+      if (conns.some(c => c.proto === 'http2')) protos.push('HTTP/2');
+      const yes = conns.filter(c => c.pq === true).length;
+      const no = conns.filter(c => c.pq === false).length;
+      const unknown = Math.max(0, n - yes - no);
+      let kem;
+      if (yes >= n) kem = 'ML-KEM configured';
+      else if (yes === 0 && no === 0) kem = 'ML-KEM unknown';
+      else kem = `ML-KEM configured on ${yes}/${n}` + (no ? ` · ${no} absent` : '') + (unknown ? ` · ${unknown} unknown` : '');
+      return {
+        text: [label, `${n} active`, protos.join(' + ') || 'transport unknown', kem].join(' · '),
+        warn: no > 0 || protos.includes('HTTP/2')
+      };
+    });
+  }
+  // END tunnel-rows
+
+  function renderTunnels(key, tunnels) {
+    const el = document.getElementById(`${key}-tunnels`);
+    if (!el) return;
+    el.replaceChildren(...tunnelRows(key, tunnels, Date.now() / 1000).map(r => {
+      const d = document.createElement('div');
+      d.className = 'tunnel-row' + (r.warn ? ' warn' : '');
+      d.textContent = r.text;
+      return d;
+    }));
+  }
 
   function applyNode(key, node) {
     const badge = document.getElementById(`${key}-badge`);
@@ -1489,6 +1558,8 @@
       badge.className = 'node-badge down';
       ['cpu','ram','disk','temp'].forEach(g => setGauge(`${key}-${g}`, 0, '—', ''));
       document.getElementById(`${key}-up`).textContent = '';
+      // The card already says offline; drop its tunnel rows rather than show stale ones.
+      document.getElementById(`${key}-tunnels`).replaceChildren();
       if (w && w.downSince) {
         alertEl.textContent = `⚠ ${fmtDownTime(w.downSince)} · last seen ${fmtAgo(w.lastSeen)}`;
         alertEl.style.display = '';
@@ -1512,24 +1583,7 @@
     const upEl = document.getElementById(`${key}-up`);
     upEl.textContent = `up ${fmtUp(node.uptime)}`;
 
-    // Cloudflare tunnels this node runs (node-stats, added 2026-11-26). A tunnel is only
-    // quantum-safe over QUIC with ML-KEM offered; cloudflared can drop to HTTP/2 on its
-    // own, and that is what the warning is for. Nodes without tunnels send [] or nothing.
-    const tunnels = Array.isArray(node.tunnels) ? node.tunnels.filter(t => t && typeof t === 'object') : [];
-    const tunnelProblem = t =>
-      !t.running ? 'not running'
-      : t.protocol !== 'quic' ? `on ${t.protocol || 'unknown transport'}, not quantum-safe`
-      : t.pq === true ? null
-      : t.pq === false ? 'not offering quantum-safe encryption'
-      : 'quantum-safe not confirmed';
-    const bad = tunnels.filter(t => tunnelProblem(t));
-    if (tunnels.length && !bad.length) {
-      upEl.textContent += ` · ${tunnels.length} tunnel${tunnels.length > 1 ? 's' : ''} quantum-safe`;
-    }
-    if (bad.length) {
-      alertEl.textContent = '⚠ ' + bad.map(t => `${t.name} tunnel ${tunnelProblem(t)}`).join(' · ');
-      alertEl.style.display = '';
-    }
+    renderTunnels(key, node.tunnels);
   }
 
   async function loadNodes() {
