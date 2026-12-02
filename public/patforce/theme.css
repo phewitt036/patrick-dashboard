@@ -231,17 +231,28 @@ svg.pf-hero-line {
   pointer-events: none;
 }
 
-.pf-hero:has(> .pf-hero-car) { padding-inline-end: max(var(--pf-space-5), 42%); }
+.pf-hero:has(> .pf-hero-car) {
+  grid-template-rows: auto 1fr;
+  align-content: start;
+  row-gap: var(--pf-space-2);
+}
+
+.pf-hero:has(> .pf-hero-car) :is(.pf-hero-k, .pf-delta) { white-space: nowrap; }
+.pf-hero:has(> .pf-hero-car) .pf-delta { font-size: clamp(.75rem, 4.5cqi, var(--pf-text-sm)); }
 
 img.pf-hero-car {
-  position: absolute;
-  z-index: -1;
-  inset: auto var(--pf-space-3) var(--pf-space-2) auto;
-  width: min(40%, 380px);
-  max-height: 92%;
-  object-fit: contain;
-  object-position: right bottom;
+  display: block;
+  align-self: end;
+  justify-self: end;
+  width: min(70%, 390px);
+  height: auto;
   pointer-events: none;
+}
+
+/* Wide, single-column heroes can put the car beside the text without sharing its space. */
+@container (min-width: 35rem) {
+  .pf-hero:has(> .pf-hero-car) > div { grid-area: 1 / 1 / 3 / 2; width: 43%; }
+  .pf-hero > .pf-hero-car { grid-area: 1 / 1 / 3 / 2; width: min(55%, 390px); margin-top: var(--pf-space-4); }
 }
 
 .pf-strip {
@@ -469,6 +480,7 @@ svg.pf-spark { display: block; width: 100%; height: 40px; margin-top: var(--pf-s
 
 @media (max-width: 640px) {
   .pf-head, .pf-hero, .pf-panel { padding: var(--pf-space-4); }
+  .pf-report .pf-hero:has(> .pf-hero-car) .pf-hero-v { font-size: clamp(28px, 12cqi, 2rem); }
   .pf-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-kpi, .pf-trend { padding: var(--pf-space-3); }
   .pf-kpi:has(> .pf-ico) { column-gap: var(--pf-space-2); }
