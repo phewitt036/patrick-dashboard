@@ -10,38 +10,38 @@
 </head>
 <body>
 
-<header>
+<header class="records-head pf-head">
   <div class="head-row">
     <!-- The wordmark is the way home. The "← dashboard" link beside it is hidden
          under 640px, and Patforce is installed as a standalone PWA, so on a phone
          there is no browser back button either - which left no way back to the
          dashboard at all once you reached Records. The logo costs no header space. -->
-    <h1><a class="home" href="/" aria-label="Back to the dashboard"><svg class="mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-      <rect width="512" height="512" rx="112" fill="#d97706"/>
-      <g fill="#fffbeb">
-        <rect x="122" y="252" width="68" height="120" rx="16"/>
-        <rect x="222" y="182" width="68" height="190" rx="16"/>
-        <rect x="322" y="112" width="68" height="260" rx="16"/>
-      </g>
-    </svg>Patforce</a></h1>
+    <h1><a class="home" href="/" aria-label="Back to the dashboard"><svg class="mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <rect x="3" y="14" width="4.5" height="7" rx="1.5"/>
+      <rect x="9.75" y="9" width="4.5" height="12" rx="1.5"/>
+      <rect x="16.5" y="3" width="4.5" height="18" rx="1.5"/>
+    </svg>PatForce</a></h1>
     <a class="back" href="/">&larr; dashboard</a>
     <span class="spacer"></span>
     <!-- Find any record from any tab: a number opens it, anything else lists the
          matches across income, expenses, shifts and weeks. -->
     <form id="find" role="search" autocomplete="off">
+      <svg class="find-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4 4"/>
+      </svg>
       <input type="search" id="find-q" placeholder="Find a record…" enterkeyhint="search"
              aria-label="Find any record by number, amount, date or text">
     </form>
     <button id="filter-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
     <button class="primary" id="add-btn">+ Add</button>
   </div>
-  <div class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="income" aria-selected="true">Income</button>
-    <button class="tab" role="tab" data-tab="expenses" aria-selected="false">Expenses</button>
-    <button class="tab" role="tab" data-tab="shifts" aria-selected="false">Shifts</button>
-    <button class="tab" role="tab" data-tab="weeks" aria-selected="false">Weeks</button>
-    <button class="tab" role="tab" data-tab="months" aria-selected="false">Months</button>
-    <button class="tab" role="tab" data-tab="report" aria-selected="false">Report</button>
+  <div class="tabs pf-tabs" role="tablist" aria-label="PatForce records">
+    <button class="tab pf-tab" role="tab" data-tab="income" aria-selected="true">Income</button>
+    <button class="tab pf-tab" role="tab" data-tab="expenses" aria-selected="false">Expenses</button>
+    <button class="tab pf-tab" role="tab" data-tab="shifts" aria-selected="false">Shifts</button>
+    <button class="tab pf-tab" role="tab" data-tab="weeks" aria-selected="false">Weeks</button>
+    <button class="tab pf-tab" role="tab" data-tab="months" aria-selected="false">Months</button>
+    <button class="tab pf-tab" role="tab" data-tab="report" aria-selected="false">Report</button>
   </div>
 </header>
 
@@ -50,7 +50,7 @@
   <div class="summary" id="summary"></div>
   <div class="bar" id="bulk" style="margin-top:10px" hidden></div>
   <div id="report" hidden></div>
-  <div class="table-wrap" id="table-wrap"><table id="tbl"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <div class="table-wrap" id="table-wrap"><table class="pf-table" id="tbl"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
   <div class="bar" style="margin-top:14px" id="pager"></div>
 </main>
 
@@ -74,7 +74,7 @@
   <div class="dlg-body" id="detail-body"></div>
 </dialog>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <script>
 (() => {
@@ -1949,22 +1949,6 @@
      old page. On each return it asks the server for this page's fingerprint (the
      ETag the server already sends) and, if the file has changed, OFFERS a reload.
      It never forces one: a half-filled form must not vanish under him. -->
-<style>
-  #update-bar {
-    position: fixed; left: 12px; right: 12px; bottom: 14px; z-index: 100;
-    max-width: 520px; margin: 0 auto;
-    display: flex; align-items: center; gap: 12px; justify-content: space-between;
-    padding: 11px 12px 11px 16px; border-radius: 12px;
-    background: #b45309; color: #fff;
-    font: 600 14px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    box-shadow: 0 8px 24px rgba(16,24,40,.24);
-  }
-  #update-bar[hidden] { display: none; }
-  #update-bar button {
-    background: #fff; color: #b45309; border: 0; border-radius: 999px;
-    padding: 9px 16px; min-height: 40px; font: inherit; font-weight: 700; cursor: pointer;
-  }
-</style>
 <div id="update-bar" role="status" hidden>
   <span>Patforce has been updated.</span>
   <button type="button" id="update-go">Reload</button>
