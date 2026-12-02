@@ -1,0 +1,70 @@
+{
+  "_note": "FAKE numbers for building and reviewing the view. Same shape as GET /api/records/report. Never real data (this repo is public).",
+  "period": { "preset": "this-week", "grain": "week", "label": "This week", "start": "2026-11-30", "end": "2026-12-06", "elapsedDays": 3, "shifts": 2 },
+  "prior": { "label": "same 3 days last week", "start": "2026-11-23", "end": "2026-11-25", "shifts": 3 },
+  "kpis": [
+    { "key": "income", "label": "Income", "value": 238.63, "format": "money", "sub": "3 days worked", "delta": { "pct": 12, "dir": "up" } },
+    { "key": "expenses", "label": "Expenses", "value": 0, "format": "money", "sub": "No expenses", "delta": null },
+    { "key": "net", "label": "Net profit", "value": 238.63, "format": "money", "sub": null, "delta": { "pct": 12, "dir": "up" } },
+    { "key": "per_shift_hour", "label": "Per shift hour", "value": 37.17, "format": "money", "sub": "6.42 shift hrs", "delta": { "pct": 8, "dir": "up" } },
+    { "key": "per_active_hour", "label": "Per active hour", "value": 51.9, "format": "money", "sub": "4.60 active hrs", "delta": { "pct": -3, "dir": "down" } },
+    { "key": "per_mile", "label": "Per mile", "value": 1.73, "format": "money", "sub": "138.3 miles", "delta": null }
+  ],
+  "hero": { "label": "Per hour on the clock", "value": 37.17, "unit": "/hr", "delta": { "pct": 8, "dir": "up", "was": 34.41 }, "line": [31.2, 35.0, 37.17] },
+  "strip": [
+    { "key": "trips", "label": "Total trips", "value": 41, "format": "int" },
+    { "key": "hours", "label": "Total hours", "value": 6.42, "format": "hours" },
+    { "key": "miles", "label": "Distance", "value": 138.3, "format": "miles" },
+    { "key": "net_per_mile", "label": "Profit per mile", "value": 1.73, "format": "money" }
+  ],
+  "byHour": {
+    "slots": [
+      { "key": 12, "label": "12 PM", "earnings": 18.2, "trips": 2, "perHour": null, "thin": true },
+      { "key": 13, "label": "1 PM", "earnings": 22.4, "trips": 3, "perHour": 28.4, "thin": true },
+      { "key": 14, "label": "2 PM", "earnings": 31.05, "trips": 4, "perHour": 33.9, "thin": false },
+      { "key": 15, "label": "3 PM", "earnings": 38.6, "trips": 6, "perHour": 36.2, "thin": false },
+      { "key": 16, "label": "4 PM", "earnings": 41.53, "trips": 7, "perHour": 39.8, "thin": false },
+      { "key": 17, "label": "5 PM", "earnings": 52.36, "trips": 8, "perHour": 41.2, "thin": false },
+      { "key": 18, "label": "6 PM", "earnings": 19.45, "trips": 6, "perHour": 30.1, "thin": false },
+      { "key": 19, "label": "7 PM", "earnings": 15.04, "trips": 5, "perHour": 27.5, "thin": true }
+    ],
+    "peak": { "earnings": "17", "trips": "17", "perHour": "17" },
+    "insight": { "avgPerHour": 37.17, "best": { "label": "5 PM", "value": 52.36 }, "next": { "label": "4 PM", "value": 41.53 } }
+  },
+  "byWeekday": {
+    "slots": [
+      { "key": "mon", "label": "Mon", "earnings": 118.4, "trips": 21, "perHour": 38.2, "thin": false },
+      { "key": "tue", "label": "Tue", "earnings": 0, "trips": 0, "perHour": null, "thin": true },
+      { "key": "wed", "label": "Wed", "earnings": 120.23, "trips": 20, "perHour": 36.1, "thin": false },
+      { "key": "thu", "label": "Thu", "earnings": 0, "trips": 0, "perHour": null, "thin": true },
+      { "key": "fri", "label": "Fri", "earnings": 0, "trips": 0, "perHour": null, "thin": true },
+      { "key": "sat", "label": "Sat", "earnings": 0, "trips": 0, "perHour": null, "thin": true },
+      { "key": "sun", "label": "Sun", "earnings": 0, "trips": 0, "perHour": null, "thin": true }
+    ],
+    "peak": { "earnings": "wed", "trips": "mon", "perHour": "mon" }
+  },
+  "rideTypes": {
+    "total": 41,
+    "rows": [
+      { "key": "regular", "label": "Regular", "trips": 30, "share": 73.2, "earnings": 160.88 },
+      { "key": "airport", "label": "Airport", "trips": 2, "share": 4.9, "earnings": 66.48 },
+      { "key": "reservation", "label": "Reservation", "trips": 3, "share": 7.3, "earnings": 27.63 },
+      { "key": "other", "label": "Deliveries", "trips": 6, "share": 14.6, "earnings": 42.16 }
+    ]
+  },
+  "trends": [
+    { "key": "trips", "label": "Trip count", "value": 41, "format": "int", "delta": { "pct": 16, "dir": "up" }, "points": [12, 0, 29] },
+    { "key": "per_trip", "label": "Per trip", "value": 5.82, "format": "money", "delta": { "pct": 6, "dir": "up" }, "points": [5.4, null, 6.0] },
+    { "key": "per_shift_hour", "label": "Per shift hour", "value": 37.17, "format": "money", "delta": { "pct": 8, "dir": "up" }, "points": [36.1, null, 38.0] },
+    { "key": "tips", "label": "Tips", "value": 47.2, "format": "money", "delta": { "pct": 11, "dir": "up" }, "points": [20.1, 0, 27.1] },
+    { "key": "airport", "label": "Airport", "value": 2, "format": "int", "delta": null, "points": [1, 0, 1] },
+    { "key": "reservations", "label": "Reservations", "value": 3, "format": "int", "delta": { "pct": 0, "dir": "flat" }, "points": [1, 0, 2] }
+  ],
+  "whenToWork": { "title": "When to work", "text": "Your best hours were 4–6 PM: $41.20 an hour on the clock, against $37.17 for the whole week." },
+  "summaries": {
+    "reservation": { "trips": 3, "earnings": 27.63, "perTrip": 9.21, "perHour": 16.67 },
+    "airport": { "trips": 2, "earnings": 66.48, "perTrip": 33.24, "perHour": 20.53 }
+  },
+  "expenses": { "total": 0, "byType": [] },
+  "takeaway": "Up 12% on the same 3 days last week, from one fewer shift. Your best hour was 5 PM."
+}
