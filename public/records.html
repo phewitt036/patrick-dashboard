@@ -591,6 +591,23 @@
       wrap.remove();
       copy.style.position = 'static';
       copy.style.left = '0';
+      // The Save button sits inside the report now, and would be drawn saying
+      // "Making image…". Hidden rather than removed, so nothing moves.
+      for (const b of copy.querySelectorAll('[data-pf-save]')) b.style.visibility = 'hidden';
+      // A picture drawn through an SVG may not fetch anything, so the hero's car
+      // came out as an empty box. Each image is written into the copy as data
+      // instead; one that cannot be read is left out rather than drawn broken.
+      await Promise.all([...copy.querySelectorAll('img')].map(async img => {
+        try {
+          const blob = await (await fetch(img.getAttribute('src'))).blob();
+          img.setAttribute('src', await new Promise((ok, no) => {
+            const r = new FileReader();
+            r.onload = () => ok(r.result);
+            r.onerror = () => no(r.error);
+            r.readAsDataURL(blob);
+          }));
+        } catch { img.style.visibility = 'hidden'; }
+      }));
 
       const xml = new XMLSerializer().serializeToString(copy);
       const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${width + pad * 2}" height="${height}">` +
