@@ -21,7 +21,8 @@
     "test:mix": "node test/ride-mix-api.test.js",
     "test:paths": "node test/paths.test.js",
     "test:tunnels": "node test/tunnel-rows.test.js",
-    "crm:install": "node scripts/install-crm.js"
+    "crm:install": "node scripts/install-crm.js",
+    "test:report": "node test/report-api.test.js"
   },
   "keywords": [],
   "author": "",

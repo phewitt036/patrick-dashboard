@@ -65,6 +65,16 @@ before it cleans up, that ride stays in the `_all` views reconciliation reads.
 
     DATABASE_URL=postgresql:///<scratch> npm run test:mix
 
+## 3c. Report API — needs a SCRATCH database with the schema
+
+52 assertions on `GET /api/records/report`, the redesigned Report tab's one call:
+which days a report covers and what it is compared with (no database needed for
+those), then figures worked out by hand from two invented weeks, the cards checked
+equal to `/period`, and `design/fixtures/report.json` checked to have the same shape.
+Writes data, does not clean up.
+
+    DATABASE_URL=postgresql:///gigreport npm run test:report
+
 ## 4. Records browser — needs the IMPORTED data
 
 15 Playwright assertions against `public/records.html`. It asserts on real

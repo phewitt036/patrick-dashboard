@@ -137,45 +137,27 @@ script both use them.
 `design/fixtures/report.json`. Every number is computed on the server from Patforce's data;
 `null` means "can't be worked out" and is drawn as "—", never as $0.00.
 
-```jsonc
-{
-  "period": { "preset": "this-week", "grain": "week", "label": "This week",
-              "start": "2026-11-30", "end": "2026-12-06", "elapsedDays": 3, "shifts": 2 },
-  "prior":  { "label": "same 3 days last week", "start": "2026-11-23", "end": "2026-11-25", "shifts": 3 },
-  "kpis": [   // always these six, in this order (today's six cards)
-    { "key": "income",          "label": "Income",          "value": 238.63, "format": "money", "sub": "3 days worked", "delta": { "pct": 12, "dir": "up" } },
-    { "key": "expenses",        "label": "Expenses",        "value": 0,      "format": "money", "sub": null,            "delta": null },
-    { "key": "net",             "label": "Net profit",      "value": 238.63, "format": "money", "sub": null,            "delta": { "pct": 12, "dir": "up" } },
-    { "key": "per_shift_hour",  "label": "Per shift hour",  "value": 37.17,  "format": "money", "sub": "6.43 shift hrs", "delta": { "pct": 8, "dir": "up" } },
-    { "key": "per_active_hour", "label": "Per active hour", "value": null,   "format": "money", "sub": "— active hrs",  "delta": null },
-    { "key": "per_mile",        "label": "Per mile",        "value": 1.73,   "format": "money", "sub": "138.3 miles",   "delta": null }
-  ],
-  "hero":   { "label": "Per hour on the clock", "value": 37.17, "unit": "/hr",
-              "delta": { "pct": 8, "dir": "up", "was": 34.41 }, "line": [31.2, 35.0, 37.17] },
-  "strip":  [ { "key": "trips", "label": "Total trips", "value": 41, "format": "int" },
-              { "key": "hours", "label": "Total hours", "value": 6.43, "format": "hours" },
-              { "key": "miles", "label": "Distance", "value": 138.3, "format": "miles" },
-              { "key": "net_per_mile", "label": "Profit per mile", "value": 1.73, "format": "money" } ],
-  "byHour":    { "slots": [ { "key": 17, "label": "5 PM", "earnings": 52.36, "trips": 4, "perHour": 41.2, "thin": false } ],
-                 "peak": { "earnings": "17", "trips": "17", "perHour": "16" },
-                 "insight": { "avgPerHour": 37.15, "best": { "label": "5 PM", "value": 52.36 }, "next": { "label": "4 PM", "value": 41.53 } } },
-  "byWeekday": { "slots": [ { "key": "mon", "label": "Mon", "earnings": 120.4, "trips": 12, "perHour": 35.1, "thin": false } ],
-                 "peak": { "earnings": "mon", "trips": "mon", "perHour": "mon" } },
-  "rideTypes": { "total": 41, "rows": [ { "key": "regular", "label": "Regular", "trips": 30, "share": 73.2, "earnings": 160.88 },
-                                        { "key": "airport", "label": "Airport", "trips": 2, "share": 4.9, "earnings": 66.48 },
-                                        { "key": "reservation", "label": "Reservation", "trips": 3, "share": 7.3, "earnings": 27.63 },
-                                        { "key": "other", "label": "Deliveries", "trips": 6, "share": 14.6, "earnings": 42.16 } ] },
-  "trends": [ // one point per day (week, this-week, last-week) or per week (month, all)
-    { "key": "trips", "label": "Trip count", "value": 41, "format": "int", "delta": { "pct": 16, "dir": "up" }, "points": [12, 15, 14] }
-    // also: per_trip, per_shift_hour, tips, airport, reservations
-  ],
-  "whenToWork": { "title": "When to work", "text": "Your best hours were 4–6 PM: $41.20/hr on the clock." },
-  "summaries":  { "reservation": { "trips": 3, "earnings": 27.63, "perTrip": 9.21, "perHour": 16.67 },
-                  "airport":     { "trips": 2, "earnings": 66.48, "perTrip": 33.24, "perHour": 20.53 } },
-  "expenses":   { "total": 0, "byType": [] },
-  "takeaway":   "Up 12% on the same days last week, from one fewer shift. Best time was 5 PM."
-}
-```
+**`design/fixtures/report.json` is the shape, field for field** (invented values). A test
+(`test/report-api.test.js`) fails if the fixture and the real API ever differ in shape, so build
+against the fixture and it will fit the real data. In short:
+
+- `period` {preset, grain, label, start, end, through, elapsedDays, shifts, days} and `prior`
+  {start, end, label, shifts, days} or null (All time has no comparison)
+- `kpis`: always today's six cards, in order, each {key, label, value, format, sub, delta}
+- `delta`: {pct, dir: up|down|flat, good: true|false|null} or null. **`good` decides the colour**,
+  not `dir`: more expenses is up and not good
+- `hero` {label, value, unit, delta (with `was`), line: numbers or null}
+- `strip`: four {key, label, value, format}
+- `byHour` {note, rides, slots, peak, insight} and `byWeekday` {note, slots, peak}: each slot is
+  {key (a string), label, earnings, trips, perHour, thin}, and `peak` names the slot key per metric
+  (or null). Uber rides only, and per hour is trip time, exactly as "when you earn most" measures
+  it. Show the `note`
+- `rideTypes` {total, both, rows: regular, airport, reservation, other("Deliveries")}: a reserved
+  airport ride is drawn under Airport so the ring adds up; `both` counts those, for a footnote
+- `trends`: six {key, label, format, value, delta, points}
+- `whenToWork` {title, text} or null, `summaries` {reservation, airport}, `expenses`
+  {total, byType}, `takeaway` a sentence or null
+- `format` is money | int | hours | miles. `null` is drawn as "—"
 
 `report-view.js` exposes one function: `PFReport.render(container, data, { onPreset, onRange, onSave })`.
 It draws everything above. Claude's script fetches the data, calls it, and appends the kept
@@ -243,7 +225,7 @@ not redo or "simplify" them:
 | # | Who | Task | Needs first | Done when |
 | --- | --- | --- | --- | --- |
 | A1 | Claude | Move the pages' CSS into `public/patforce/*.css`, with an empty `theme.css` | — | **Done 2026-12-02.** Every element measured the same before and after; `test:paths` 337/337 |
-| A2 | Claude | `GET /api/records/report` exactly as above, with tests (the fixture `design/fixtures/report.json` is already written) | — | new cases in `test/records-api.test.js` pass, including an empty period and no prior period; old suites pass |
+| A2 | Claude | `GET /api/records/report`, with tests | — | **Done 2026-12-02.** `test/report-api.test.js` 52/52 (hand-worked figures, cards equal to /period, fixture shape); records-api and ride-mix-api unchanged |
 | C1 | Codex | `theme.css` (tokens + every `pf-` class) and `design/gallery.html` | A1 | the gallery opened from the branch looks like the mockup at 1280px and 375px, no console errors |
 | C2 | Codex | restyle the other tabs, filters, tables, dialogs, toast and update bar in `records.css`, plus the header markup (gradient, logo colour) | C1 | every tab looks like the mockup's style at both widths; every feature above still there |
 | C3 | Codex | restyle the dashboard in `dashboard.css` | C1 | same check |

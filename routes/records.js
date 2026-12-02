@@ -1596,6 +1596,37 @@ router.get('/months', handle(async (req, res) => {
 }));
 
 /**
+ * A date range's totals and rates, exactly as the Report tab has always shown
+ * them. Shared by /period and /report so the two can never disagree. Rates are
+ * divided here from the raw pair and are null, never 0, without a denominator.
+ */
+async function periodTotals(start, end) {
+  const { rows: [t] } = await pool.query(
+    `select round(coalesce(sum(total_income), 0), 2)            as total_income,
+            round(coalesce(sum(total_expenses), 0), 2)          as total_expenses,
+            round(coalesce(sum(total_income - total_expenses), 0), 2) as net_profit,
+            round(coalesce(sum(shift_hours), 0), 2)             as shift_hours,
+            round(coalesce(sum(total_active_time_hours), 0), 2) as active_hours,
+            round(coalesce(sum(total_shift_miles), 0), 2)       as shift_miles,
+            -- Dates driven, not clock-ins. count(*) here read 39 days out of a
+            -- 31-day May, because a second shift on a date is a second shift,
+            -- not a second day.
+            count(distinct shift_date)::int                      as days_worked,
+            count(*)::int                                        as shifts_worked
+       from v_daily_cash_flow_raw
+      where not is_placeholder and shift_date between $1 and $2`, [start, end]);
+  return {
+    ...t,
+    earnings_per_active_hour: Number(t.active_hours) > 0
+      ? Number((Number(t.total_income) / Number(t.active_hours)).toFixed(2)) : null,
+    earnings_per_shift_hour: Number(t.shift_hours) > 0
+      ? Number((Number(t.total_income) / Number(t.shift_hours)).toFixed(2)) : null,
+    earnings_per_mile: Number(t.shift_miles) > 0
+      ? Number((Number(t.total_income) / Number(t.shift_miles)).toFixed(2)) : null
+  };
+}
+
+/**
  * Any day, week or month by date - the search behind "show me this week".
  *
  * The per-service rate divides income_timed rather than income, because most
@@ -1629,20 +1660,7 @@ router.get('/period', handle(async (req, res) => {
     start = r.rows[0].s; end = r.rows[0].e; label = r.rows[0].l;
   }
 
-  const totals = await pool.query(
-    `select round(coalesce(sum(total_income), 0), 2)            as total_income,
-            round(coalesce(sum(total_expenses), 0), 2)          as total_expenses,
-            round(coalesce(sum(total_income - total_expenses), 0), 2) as net_profit,
-            round(coalesce(sum(shift_hours), 0), 2)             as shift_hours,
-            round(coalesce(sum(total_active_time_hours), 0), 2) as active_hours,
-            round(coalesce(sum(total_shift_miles), 0), 2)       as shift_miles,
-            -- Dates driven, not clock-ins. count(*) here read 39 days out of a
-            -- 31-day May, because a second shift on a date is a second shift,
-            -- not a second day.
-            count(distinct shift_date)::int                      as days_worked,
-            count(*)::int                                        as shifts_worked
-       from v_daily_cash_flow_raw
-      where not is_placeholder and shift_date between $1 and $2`, [start, end]);
+  const totals = await periodTotals(start, end);
 
   const bySource = await pool.query(
     `select source,
@@ -1670,18 +1688,9 @@ router.get('/period', handle(async (req, res) => {
       where expense_date between $1 and $2
       group by type order by 2 desc`, [start, end]);
 
-  const t = totals.rows[0];
   res.json({
     grain, label, start, end,
-    totals: {
-      ...t,
-      earnings_per_active_hour: Number(t.active_hours) > 0
-        ? Number((Number(t.total_income) / Number(t.active_hours)).toFixed(2)) : null,
-      earnings_per_shift_hour: Number(t.shift_hours) > 0
-        ? Number((Number(t.total_income) / Number(t.shift_hours)).toFixed(2)) : null,
-      earnings_per_mile: Number(t.shift_miles) > 0
-        ? Number((Number(t.total_income) / Number(t.shift_miles)).toFixed(2)) : null
-    },
+    totals,
     bySource: bySource.rows.map(r => ({
       ...r,
       per_hour: Number(r.hours) > 0
@@ -1715,7 +1724,12 @@ router.get('/period', handle(async (req, res) => {
 router.get('/ride-types', handle(async (req, res) => {
   const from = req.query.from ? requiredDate(req.query.from, 'from') : '2000-01-01';
   const to = req.query.to ? requiredDate(req.query.to, 'to') : '2999-12-31';
+  const { groups, both, since } = await rideTypeGroups(from, to);
+  res.json({ from: req.query.from || null, to: req.query.to || null, since, groups, both });
+}));
 
+/** The figures behind /ride-types, shared with /report. */
+async function rideTypeGroups(from, to) {
   const { rows } = await pool.query(
     `with rides as (
        select r.*
@@ -1786,8 +1800,8 @@ router.get('/ride-types', handle(async (req, res) => {
 
   // The earliest ride counted, so the page can say how far back "all rides" goes.
   const since = groups.map(g => g.firstDate).filter(Boolean).sort()[0] || null;
-  res.json({ from: req.query.from || null, to: req.query.to || null, since, groups, both: both.n });
-}));
+  return { groups, both: both.n, since };
+}
 
 /**
  * Ride mix: which Uber products pay best, how that moves week to week, and which
@@ -2016,6 +2030,366 @@ router.get('/ride-mix', handle(async (req, res) => {
   });
 }));
 
+// ---------------------------------------------------------------------------
+// The redesigned Report tab (PLAN-patforce-redesign.md, step A2)
+// ---------------------------------------------------------------------------
+//
+// One call returns everything the new report draws, already worked out, so the
+// view only formats and draws (the plan's rule: the view never calculates). It
+// reuses the figures the page already shows rather than finding new ones:
+// periodTotals() for the cards, rideTypeGroups() for airport and reservations,
+// the ride-mix sums for the hours. Every comparison is over the same number of
+// elapsed days and carries both shift counts, and every missing denominator is
+// null, never 0.
+
+const REPORT_PRESETS = ['this-week', 'last-week', 'this-month', 'all'];
+// The same line the page already fades "when you earn most" bars at.
+const REPORT_FEW_RIDES = 10;
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const isoOfUtc = d => d.toISOString().slice(0, 10);
+const isoAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return isoOfUtc(d); };
+const isoDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+const isoMin = (a, b) => (a < b ? a : b);
+const isoMax = (a, b) => (a > b ? a : b);
+const mondayOf = iso => isoAdd(iso, -((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7));
+const monthStartOf = iso => iso.slice(0, 8) + '01';
+const monthEndOf = iso => { const d = new Date(monthStartOf(iso) + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1, 0); return isoOfUtc(d); };
+const monthBefore = iso => { const d = new Date(monthStartOf(iso) + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return isoOfUtc(d); };
+const monthName = (iso, year = true) => new Date(iso + 'T00:00:00Z')
+  .toLocaleString('en-US', { month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+const dayName = iso => new Date(iso + 'T00:00:00Z')
+  .toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const hourLabel = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+const reportMoney = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Which dates a report covers, and which dates it is compared with.
+ *
+ * `through` is the last day that can have happened: today, inside the current
+ * week or month. The comparison is the period before, cut to the same number of
+ * elapsed days - three days into this week is set against the first three days
+ * of last week, never all seven. A day is set against the same weekday a week
+ * earlier: Monday against Sunday would compare a work day with a day off.
+ */
+async function reportRange(query, today) {
+  const preset = query.preset ? String(query.preset).toLowerCase() : null;
+  if (preset && !REPORT_PRESETS.includes(preset)) {
+    throw new BadRequest(`preset must be one of ${REPORT_PRESETS.join(', ')}.`, 'preset');
+  }
+  let grain, start, end, label;
+  if (preset === 'this-week' || preset === 'last-week') {
+    grain = 'week';
+    start = mondayOf(today);
+    if (preset === 'last-week') start = isoAdd(start, -7);
+    end = isoAdd(start, 6);
+    label = preset === 'this-week' ? 'This week' : 'Last week';
+  } else if (preset === 'this-month') {
+    grain = 'month';
+    start = monthStartOf(today); end = monthEndOf(today);
+    label = 'This month';
+  } else if (preset === 'all') {
+    grain = 'all';
+    const { rows: [r] } = await pool.query(
+      `select min(shift_date) as first from v_daily_cash_flow_raw where not is_placeholder`);
+    start = r.first || today; end = today;
+    label = 'All time';
+  } else {
+    grain = String(query.grain || '').toLowerCase();
+    if (!['day', 'week', 'month'].includes(grain)) {
+      throw new BadRequest('Give a preset, or grain (day, week or month) with a date.', 'grain');
+    }
+    const date = requiredDate(query.date, 'date');
+    if (grain === 'day') { start = end = date; label = dayName(date); }
+    else if (grain === 'week') { start = mondayOf(date); end = isoAdd(start, 6); label = `Week of ${start}`; }
+    else { start = monthStartOf(date); end = monthEndOf(date); label = monthName(date); }
+  }
+
+  const through = isoMin(end, today);
+  const elapsedDays = through < start ? 0 : isoDiff(start, through) + 1;
+  const current = start <= today && today <= end;
+
+  let prior = null;
+  if (elapsedDays > 0 && grain !== 'all') {
+    if (grain === 'day') {
+      prior = { start: isoAdd(start, -7), end: isoAdd(start, -7), label: 'the same weekday a week before' };
+    } else if (grain === 'week') {
+      const ps = isoAdd(start, -7);
+      const word = current ? 'last week' : 'the week before';
+      prior = { start: ps, end: isoAdd(ps, elapsedDays - 1),
+                label: elapsedDays < 7 ? `the same ${plural(elapsedDays, 'day')} of ${word}` : word };
+    } else {
+      const ps = monthBefore(start);
+      const pe = isoMin(isoAdd(ps, elapsedDays - 1), monthEndOf(ps));
+      const word = current ? 'last month' : 'the month before';
+      prior = { start: ps, end: pe,
+                label: pe === monthEndOf(ps) ? word : `the same ${plural(elapsedDays, 'day')} of ${word}` };
+    }
+  }
+
+  // The points behind the sparklines: the days of a week, the weeks of a month,
+  // the months of all time (the last twelve), and for a single day the seven days
+  // up to it, since one point is not a line. Never past `through`.
+  const buckets = [];
+  if (elapsedDays > 0) {
+    if (grain === 'day') {
+      for (let i = 6; i >= 0; i--) { const d = isoAdd(start, -i); buckets.push({ from: d, to: d, label: d }); }
+    } else if (grain === 'week') {
+      for (let d = start; d <= through; d = isoAdd(d, 1)) buckets.push({ from: d, to: d, label: d });
+    } else if (grain === 'month') {
+      for (let w = mondayOf(start); w <= through; w = isoAdd(w, 7)) {
+        buckets.push({ from: isoMax(w, start), to: isoMin(isoAdd(w, 6), through), label: `Week of ${w}` });
+      }
+    } else {
+      let m = monthStartOf(through);
+      for (let i = 0; i < 12 && m >= monthStartOf(start); i++, m = monthBefore(m)) {
+        buckets.unshift({ from: isoMax(m, start), to: isoMin(monthEndOf(m), through), label: monthName(m) });
+      }
+    }
+  }
+  return { preset, grain, label, start, end, through, elapsedDays, prior, buckets };
+}
+
+/**
+ * Trips, tips and ride types for each of several date ranges, in one query. A
+ * record is dated by its shift, as v_income_by_source_day dates it, so these
+ * agree with the Deliveries column; only the bulk import is left out.
+ */
+async function incomeStats(ranges) {
+  if (!ranges.length) return [];
+  const { rows } = await pool.query(
+    `with b as (select * from unnest($1::date[], $2::date[]) with ordinality as b(f, t, n))
+     select b.n,
+            count(i.id)::int                                                              as trips,
+            coalesce(sum(i.total_earnings), 0)                                            as earnings,
+            coalesce(sum(i.tips), 0)                                                      as tips,
+            count(i.id) filter (where i.source = 'Uber' and not i.is_airport and not i.is_reservation)::int as regular,
+            coalesce(sum(i.total_earnings) filter (where i.source = 'Uber' and not i.is_airport and not i.is_reservation), 0) as regular_e,
+            count(i.id) filter (where i.source = 'Uber' and i.is_airport)::int           as airport,
+            coalesce(sum(i.total_earnings) filter (where i.source = 'Uber' and i.is_airport), 0) as airport_e,
+            count(i.id) filter (where i.source = 'Uber' and i.is_reservation)::int       as reservations,
+            count(i.id) filter (where i.source = 'Uber' and i.is_reservation and not i.is_airport)::int as reservation_only,
+            coalesce(sum(i.total_earnings) filter (where i.source = 'Uber' and i.is_reservation and not i.is_airport), 0) as reservation_only_e,
+            count(i.id) filter (where i.source = 'Uber' and i.is_reservation and i.is_airport)::int as both,
+            count(i.id) filter (where i.source <> 'Uber')::int                           as other,
+            coalesce(sum(i.total_earnings) filter (where i.source <> 'Uber'), 0)          as other_e
+       from b
+       left join (income_record i left join daily_cash_flow d on d.id = i.daily_cash_flow_id)
+              on not coalesce(d.is_placeholder, false)
+             and coalesce(d.shift_date, i.income_date) between b.f and b.t
+      group by b.n order by b.n`,
+    [ranges.map(r => r.from), ranges.map(r => r.to)]);
+  return rows;
+}
+
+/** Shift money and hours for several ranges: the same sums periodTotals() makes. */
+async function shiftStats(ranges) {
+  if (!ranges.length) return [];
+  const { rows } = await pool.query(
+    `with b as (select * from unnest($1::date[], $2::date[]) with ordinality as b(f, t, n))
+     select b.n,
+            round(coalesce(sum(v.total_income), 0), 2) as income,
+            round(coalesce(sum(v.shift_hours), 0), 2)  as shift_hours
+       from b
+       left join v_daily_cash_flow_raw v
+              on not v.is_placeholder and v.shift_date between b.f and b.t
+      group by b.n order by b.n`,
+    [ranges.map(r => r.from), ranges.map(r => r.to)]);
+  return rows;
+}
+
+router.get('/report', handle(async (req, res) => {
+  const { rows: [{ today }] } = await pool.query(`select (now() at time zone $1)::date as today`, [TZ]);
+  const range = await reportRange(req.query, today);
+  const { start, through, prior, buckets } = range;
+  const live = range.elapsedDays > 0;
+  // A period that has not started yet is drawn empty: an empty date range.
+  const lo = live ? start : today, hi = live ? through : isoAdd(today, -1);
+
+  const rate = (num, den) => (Number(den) > 0 ? Number((Number(num) / Number(den)).toFixed(2)) : null);
+  const money2 = n => Number(Number(n).toFixed(2));
+
+  const [cur, was, [inc, incWas], bucketInc, bucketShift, types, when, expenses] = await Promise.all([
+    periodTotals(lo, hi),
+    prior ? periodTotals(prior.start, prior.end) : null,
+    incomeStats([{ from: lo, to: hi }, ...(prior ? [{ from: prior.start, to: prior.end }] : [])])
+      .then(r => [r[0], prior ? r[1] : null]),
+    incomeStats(buckets),
+    shiftStats(buckets),
+    rideTypeGroups(lo, hi),
+    pool.query(
+      `with rides as (select * from v_uber_ride where income_date between $1 and $2)
+       select 'hour' as dim, local_hour as key, ${MIX_SUMS}
+         from rides where local_hour is not null group by local_hour
+       union all
+       select 'weekday', extract(isodow from income_date)::int, ${MIX_SUMS}
+         from rides group by 2
+       union all
+       select 'all', 0, ${MIX_SUMS} from rides where local_hour is not null`,
+      [lo, hi]),
+    pool.query(
+      `select coalesce(type, 'Uncategorised') as type, round(sum(amount), 2) as amount, count(*)::int as count
+         from expense_record where expense_date between $1 and $2
+        group by 1 order by 2 desc`, [lo, hi])
+  ]);
+
+  // Up or down against the comparison, and whether that is good news (more
+  // expenses is not). Null when there is nothing fair to compare with.
+  const delta = (now, then, goodUp = true) => {
+    if (now === null || now === undefined || then === null || then === undefined || Number(then) === 0) return null;
+    const pct = Math.round(100 * (Number(now) - Number(then)) / Number(then));
+    const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
+    return { pct, dir, good: dir === 'flat' ? null : (dir === 'up') === goodUp };
+  };
+  const daysLine = t => {
+    const d = Number(t.days_worked), s = Number(t.shifts_worked);
+    const days = plural(d, 'day') + ' worked';
+    return s > d ? `${days}  ·  ${s} shifts` : days;
+  };
+
+  const kpis = [
+    { key: 'income', label: 'Income', value: cur.total_income, format: 'money', sub: daysLine(cur),
+      delta: delta(cur.total_income, was && was.total_income) },
+    { key: 'expenses', label: 'Expenses', value: cur.total_expenses, format: 'money', sub: null,
+      delta: delta(cur.total_expenses, was && was.total_expenses, false) },
+    { key: 'net', label: 'Net profit', value: cur.net_profit, format: 'money', sub: null,
+      delta: delta(cur.net_profit, was && was.net_profit) },
+    { key: 'per_shift_hour', label: 'Per shift hour', value: cur.earnings_per_shift_hour, format: 'money',
+      sub: `${Number(cur.shift_hours).toFixed(2)} shift hrs`,
+      delta: delta(cur.earnings_per_shift_hour, was && was.earnings_per_shift_hour) },
+    { key: 'per_active_hour', label: 'Per active hour', value: cur.earnings_per_active_hour, format: 'money',
+      sub: `${Number(cur.active_hours).toFixed(2)} active hrs`,
+      delta: delta(cur.earnings_per_active_hour, was && was.earnings_per_active_hour) },
+    { key: 'per_mile', label: 'Per mile', value: cur.earnings_per_mile, format: 'money',
+      sub: `${Number(cur.shift_miles).toFixed(1)} miles`,
+      delta: delta(cur.earnings_per_mile, was && was.earnings_per_mile) }
+  ];
+
+  const bucketRate = bucketShift.map(b => rate(b.income, b.shift_hours));
+  const heroDelta = delta(cur.earnings_per_shift_hour, was && was.earnings_per_shift_hour);
+  const hero = {
+    label: 'Per hour on the clock', value: cur.earnings_per_shift_hour, unit: '/hr',
+    delta: heroDelta && { ...heroDelta, was: was.earnings_per_shift_hour },
+    line: bucketRate
+  };
+
+  const strip = [
+    { key: 'trips', label: 'Total trips', value: inc.trips, format: 'int' },
+    { key: 'hours', label: 'Total hours', value: Number(cur.shift_hours), format: 'hours' },
+    { key: 'miles', label: 'Distance', value: Number(cur.shift_miles), format: 'miles' },
+    { key: 'net_per_mile', label: 'Profit per mile', value: rate(cur.net_profit, cur.shift_miles), format: 'money' }
+  ];
+
+  // When he earns: Uber rides only and trip time only, exactly as the ride mix
+  // section's "when you earn most" measures it, so the two never disagree.
+  const empty = { rides: 0, earnings: 0, earnings_timed: 0, minutes: 0, rides_timed: 0,
+                  earnings_mileaged: 0, miles: 0, rides_mileaged: 0, tips: 0, rides_surged: 0 };
+  const slotOf = (dim, key, label) => {
+    const f = mixFigures(when.rows.find(r => r.dim === dim && r.key === key) || empty);
+    return { key: String(dim === 'weekday' ? WEEKDAY_KEYS[key - 1] : key), label,
+             earnings: f.earnings, trips: f.rides, perHour: f.perHour, thin: f.rides < REPORT_FEW_RIDES };
+  };
+  const hoursSeen = when.rows.filter(r => r.dim === 'hour').map(r => r.key);
+  const hourSlots = hoursSeen.length
+    ? Array.from({ length: Math.max(...hoursSeen) - Math.min(...hoursSeen) + 1 },
+        (_, i) => Math.min(...hoursSeen) + i).map(h => slotOf('hour', h, hourLabel(h)))
+    : [];
+  const daySlots = [1, 2, 3, 4, 5, 6, 7].map(d => slotOf('weekday', d, WEEKDAY_LABELS[d - 1]));
+  const peakOf = slots => {
+    const best = (list, k) => list.reduce((a, s) => (s[k] !== null && (a === null || s[k] > a[k]) ? s : a), null);
+    const withRides = slots.filter(s => s.trips > 0);
+    const e = best(withRides, 'earnings'), t = best(withRides, 'trips'), p = best(slots.filter(s => !s.thin), 'perHour');
+    return { earnings: e ? e.key : null, trips: t ? t.key : null, perHour: p ? p.key : null };
+  };
+  const allTimed = mixFigures(when.rows.find(r => r.dim === 'all') || empty);
+  const byEarnings = hourSlots.filter(s => s.trips > 0).sort((a, b) => b.earnings - a.earnings);
+  const byHour = {
+    note: 'Uber rides with a time on them; per hour is time on the trip.',
+    rides: allTimed.rides,
+    slots: hourSlots,
+    peak: peakOf(hourSlots),
+    insight: byEarnings.length ? {
+      avgPerHour: allTimed.perHour,
+      best: { label: byEarnings[0].label, value: byEarnings[0].earnings },
+      next: byEarnings[1] ? { label: byEarnings[1].label, value: byEarnings[1].earnings } : null
+    } : null
+  };
+  const byWeekday = { note: 'Uber rides; per hour is time on the trip.', slots: daySlots, peak: peakOf(daySlots) };
+
+  const share = (n, total) => (total > 0 ? Number((100 * n / total).toFixed(1)) : null);
+  const rideTypes = {
+    total: inc.trips,
+    // A reserved ride to the airport is drawn once, under Airport, so the ring
+    // adds up; `both` says how many, for the note under it.
+    both: inc.both,
+    rows: [
+      { key: 'regular', label: 'Regular', trips: inc.regular, share: share(inc.regular, inc.trips), earnings: money2(inc.regular_e) },
+      { key: 'airport', label: 'Airport', trips: inc.airport, share: share(inc.airport, inc.trips), earnings: money2(inc.airport_e) },
+      { key: 'reservation', label: 'Reservation', trips: inc.reservation_only, share: share(inc.reservation_only, inc.trips), earnings: money2(inc.reservation_only_e) },
+      { key: 'other', label: 'Deliveries', trips: inc.other, share: share(inc.other, inc.trips), earnings: money2(inc.other_e) }
+    ]
+  };
+
+  const perTrip = s => (s ? rate(s.earnings, s.trips) : null);
+  const series = key => bucketInc.map((b, i) => ({
+    trips: b.trips, per_trip: perTrip(b), per_shift_hour: bucketRate[i], tips: money2(b.tips),
+    airport: b.airport, reservations: b.reservations
+  })[key]);
+  const trend = (key, label, format, now, then) =>
+    ({ key, label, format, value: now, delta: delta(now, then), points: series(key) });
+  const trends = [
+    trend('trips', 'Trip count', 'int', inc.trips, incWas && incWas.trips),
+    trend('per_trip', 'Per trip', 'money', perTrip(inc), perTrip(incWas)),
+    trend('per_shift_hour', 'Per shift hour', 'money', cur.earnings_per_shift_hour, was && was.earnings_per_shift_hour),
+    trend('tips', 'Tips', 'money', money2(inc.tips), incWas && money2(incWas.tips)),
+    trend('airport', 'Airport', 'int', inc.airport, incWas && incWas.airport),
+    trend('reservations', 'Reservations', 'int', inc.reservations, incWas && incWas.reservations)
+  ];
+
+  const group = kind => {
+    const g = types.groups.find(x => x.kind === kind);
+    return { trips: g.rides, earnings: g.earnings, perTrip: g.perRide, perHour: g.perHour,
+             perMile: g.perMile, vsRegular: g.vsRegular };
+  };
+
+  // Two sentences written by rule from the numbers above - no AI. Each is left
+  // out when its numbers are too thin to carry it.
+  const timedSlots = hourSlots.filter(s => !s.thin && s.perHour !== null);
+  let whenToWork = null;
+  if (timedSlots.length >= 2 && allTimed.perHour !== null) {
+    const best = timedSlots.reduce((a, s) => (s.perHour > a.perHour ? s : a));
+    whenToWork = {
+      title: 'When to work',
+      text: `Your best hour on trips was ${best.label}: ${reportMoney(best.perHour)} an hour of trip time, ` +
+            `against ${reportMoney(allTimed.perHour)} across all your timed Uber rides.`
+    };
+  }
+  let takeaway = null;
+  if (Number(cur.shifts_worked) > 0 || Number(cur.total_income) > 0) {
+    const shifts = plural(Number(cur.shifts_worked), 'shift');
+    const d = kpis[0].delta;
+    takeaway = d && d.dir !== 'flat'
+      ? `Income ${d.dir} ${Math.abs(d.pct)}% on ${prior.label}: ${reportMoney(cur.total_income)} from ${shifts}, ` +
+        `against ${reportMoney(was.total_income)} from ${plural(Number(was.shifts_worked), 'shift')}.`
+      : `${reportMoney(cur.total_income)} from ${shifts}.`;
+    if (byHour.insight) takeaway += ` Your best-earning hour was ${byHour.insight.best.label}.`;
+  }
+
+  res.json({
+    period: { preset: range.preset, grain: range.grain, label: range.label, start: range.start, end: range.end,
+              through: live ? through : null, elapsedDays: range.elapsedDays,
+              shifts: cur.shifts_worked, days: cur.days_worked },
+    prior: prior ? { ...prior, shifts: was.shifts_worked, days: was.days_worked } : null,
+    kpis, hero, strip, byHour, byWeekday, rideTypes, trends,
+    whenToWork,
+    summaries: { reservation: group('reservation'), airport: group('airport') },
+    expenses: { total: cur.total_expenses, byType: expenses.rows },
+    takeaway
+  });
+}));
+
 module.exports = router;
 
 // Shared with routes/ingest.js, which accepts the same records over a different
@@ -2035,3 +2409,4 @@ module.exports.BadRequest = BadRequest;
 module.exports.requiredDate = requiredDate;
 module.exports.optionalNumber = optionalNumber;
 module.exports.shiftTimes = shiftTimes;
+module.exports.reportRange = reportRange;
