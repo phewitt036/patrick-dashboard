@@ -228,6 +228,8 @@
   .card .v { font-size: min(var(--pf-text-lg), 16cqi); font-weight: 730; margin-top: 4px; }
   .card .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .rpt-h { font-size: 13px; font-weight: 700; margin: 18px 0 8px; }
+  .rpt-panel > .rpt-h:first-child,
+  .rpt-panel > div > .rpt-h:first-child { margin-top: 0; }
   .rpt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .rpt-table th, .rpt-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
   .rpt-table th.num, .rpt-table td.num { text-align: right; }
