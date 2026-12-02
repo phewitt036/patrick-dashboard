@@ -1,2 +1,355 @@
-/* Patforce design tokens and shared components (PLAN-patforce-redesign.md, owner: Codex).
-   Empty until step C1. Loaded before each page's own stylesheet. */
+/* Shared PatForce tokens. Page styles opt into the components with pf- classes. */
+:root {
+  --pf-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --pf-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pf-text: #18132d;
+  --pf-muted: #5e5675;
+  --pf-dim: #746984;
+  --pf-bg: #f6f4fb;
+  --pf-surface: #fff;
+  --pf-surface-2: #f9f7fd;
+  --pf-border: #e6e0f1;
+  --pf-indigo: #31218b;
+  --pf-violet: #5928ce;
+  --pf-violet-2: #8050e6;
+  --pf-violet-lo: #eee6ff;
+  --pf-blue: #246ab9;
+  --pf-teal: #087e71;
+  --pf-up: #14663e;
+  --pf-down: #a32b50;
+  --pf-grad: linear-gradient(124deg, #2b1b84 0%, #5427bc 60%, #6e39d1 100%);
+  --pf-bar-grad: linear-gradient(180deg, #8552e8, #a782f3);
+  --pf-radius: 16px;
+  --pf-radius-lg: 18px;
+  --pf-control-radius: 12px;
+  --pf-pill-radius: 999px;
+  --pf-shadow: 0 2px 3px #2814580a, 0 8px 22px #34205c08;
+  --pf-space-1: 4px;
+  --pf-space-2: 8px;
+  --pf-space-3: 12px;
+  --pf-space-4: 16px;
+  --pf-space-5: 24px;
+  --pf-space-6: 32px;
+  --pf-text-sm: .8125rem;
+  --pf-text-base: 1rem;
+  --pf-text-lg: 1.1875rem;
+  --pf-text-xl: clamp(1.375rem, 3vw, 1.75rem);
+}
+
+:where(.pf-head, .pf-tabs, .pf-chips, .pf-range, .pf-panel, .pf-kpi, .pf-hero,
+  .pf-strip, .pf-seg, .pf-bars, .pf-callout, .pf-btn, .pf-table) {
+  font-family: var(--pf-font);
+}
+
+:where(.pf-tab, .pf-chip, .pf-range, .pf-seg button, .pf-btn, .pf-head a, .pf-head button):focus-visible {
+  outline: 2px solid var(--pf-violet);
+  outline-offset: 3px;
+}
+
+.pf-head {
+  color: white;
+  background: var(--pf-grad);
+  padding: var(--pf-space-5);
+}
+
+.pf-head :where(a, button) { color: inherit; }
+.pf-head :focus-visible { outline-color: white; }
+
+.pf-tabs, .pf-chips, .pf-seg {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+}
+
+.pf-tabs {
+  overflow-x: auto;
+  padding: 4px;
+  border-bottom: 1px solid var(--pf-border);
+}
+
+.pf-chips { flex-wrap: wrap; }
+
+.pf-tab, .pf-chip, .pf-range, .pf-seg button, .pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pf-space-2);
+  min-height: 44px;
+  padding: 0 var(--pf-space-3);
+  border: 1px solid transparent;
+  color: var(--pf-text);
+  background: transparent;
+  font: 650 var(--pf-text-sm)/1.2 var(--pf-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pf-tab, .pf-chip, .pf-seg button { border-radius: var(--pf-pill-radius); }
+.pf-tab { white-space: nowrap; }
+.pf-chip, .pf-btn-ghost { border-color: var(--pf-border); background: var(--pf-surface); }
+
+.pf-tab:is([aria-selected="true"], [aria-current="page"]), .pf-chip[aria-pressed="true"], .pf-seg button[aria-pressed="true"],
+.pf-btn-primary {
+  background: var(--pf-grad);
+  color: white;
+}
+
+.pf-range {
+  justify-content: space-between;
+  border-color: var(--pf-border);
+  border-radius: var(--pf-pill-radius);
+  background: var(--pf-surface);
+}
+
+.pf-range svg, .pf-btn svg { flex: none; width: 1.125rem; height: 1.125rem; }
+.pf-btn { border-radius: var(--pf-control-radius); }
+.pf-btn:disabled { opacity: .55; cursor: default; }
+
+.pf-panel, .pf-kpi, .pf-strip, .pf-trend {
+  min-width: 0;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  box-shadow: var(--pf-shadow);
+}
+
+.pf-panel { padding: var(--pf-space-5); border-radius: var(--pf-radius-lg); }
+
+.pf-panel-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-2) var(--pf-space-3);
+  margin-bottom: var(--pf-space-4);
+}
+
+.pf-panel-h :where(h2, h3) { margin: 0; font-size: var(--pf-text-lg); letter-spacing: -.025em; }
+.pf-panel-h p { margin: 3px 0 0; color: var(--pf-muted); font-size: var(--pf-text-sm); }
+.pf-panel-h > :where(.pf-seg, .pf-btn) { margin-inline-start: auto; }
+
+.pf-kpis, .pf-trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+  gap: var(--pf-space-3);
+}
+
+.pf-kpi, .pf-trend {
+  --pf-tone: var(--pf-violet);
+  --pf-tone-bg: var(--pf-violet-lo);
+  display: grid;
+  align-content: start;
+  gap: var(--pf-space-1);
+  padding: var(--pf-space-4);
+}
+
+.pf-kpi:has(> .pf-ico) { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--pf-space-3); }
+.pf-kpi:has(> .pf-ico) > :not(.pf-ico) { grid-column: 2; }
+.pf-kpi > .pf-ico { grid-row: 1 / span 3; }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-indigo { --pf-tone: #3934a0; --pf-tone-bg: #ecebff; }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-rose { --pf-tone: #a32b50; --pf-tone-bg: #fdebf2; }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-green { --pf-tone: #14663e; --pf-tone-bg: #e1f6e9; }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-violet { --pf-tone: var(--pf-violet); --pf-tone-bg: var(--pf-violet-lo); }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-amber { --pf-tone: #8b550e; --pf-tone-bg: #fff2d9; }
+:is(.pf-kpi, .pf-trend, .pf-strip-item, .pf-ico).t-teal { --pf-tone: var(--pf-teal); --pf-tone-bg: #e0f6f1; }
+
+.pf-ico {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 11px;
+  color: var(--pf-tone, var(--pf-violet));
+  background: var(--pf-tone-bg, var(--pf-violet-lo));
+}
+
+.pf-ico svg { width: 1.25rem; height: 1.25rem; }
+.pf-k, .pf-s { color: var(--pf-muted); font-size: var(--pf-text-sm); }
+.pf-k { font-weight: 650; }
+
+.pf-v, .pf-hero-v, .pf-strip-item strong, .pf-mini td, .pf-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-v {
+  font-size: var(--pf-text-xl);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+
+.pf-delta { color: var(--pf-muted); font-size: var(--pf-text-sm); font-weight: 650; }
+.pf-delta.up { color: var(--pf-up); }
+.pf-delta.down { color: var(--pf-down); }
+.pf-delta.flat { color: var(--pf-muted); }
+
+.pf-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-height: 152px;
+  overflow: hidden;
+  padding: var(--pf-space-5);
+  border-radius: var(--pf-radius-lg);
+  background: var(--pf-grad);
+  color: white;
+  box-shadow: var(--pf-shadow);
+}
+
+.pf-hero-k { display: block; margin-bottom: var(--pf-space-1); font-size: var(--pf-text-base); }
+.pf-hero-v { display: block; font-size: clamp(2rem, 5vw, 3.625rem); font-weight: 750; line-height: 1.04; letter-spacing: -.055em; }
+.pf-hero-unit { margin-inline-start: .1em; font-size: .54em; letter-spacing: -.025em; }
+.pf-hero .pf-delta { display: inline-block; margin-top: var(--pf-space-2); padding: 4px 9px; border-radius: var(--pf-pill-radius); color: #f6efff; background: #2b1b84; }
+.pf-hero .pf-delta.up { color: #154d31; background: #ccf5db; }
+.pf-hero .pf-delta.down { color: #842741; background: #ffdfeb; }
+
+svg.pf-hero-line {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0 auto;
+  width: min(56%, 380px);
+  height: auto;
+  color: #d8bbff;
+  opacity: .52;
+  pointer-events: none;
+}
+
+.pf-hero:has(> .pf-hero-car) { padding-inline-end: max(var(--pf-space-5), 42%); }
+
+img.pf-hero-car {
+  position: absolute;
+  z-index: -1;
+  inset: auto var(--pf-space-3) var(--pf-space-2) auto;
+  width: min(40%, 380px);
+  max-height: 92%;
+  object-fit: contain;
+  object-position: right bottom;
+  pointer-events: none;
+}
+
+.pf-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: var(--pf-space-2);
+  padding: var(--pf-space-3);
+}
+
+.pf-strip-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  padding: var(--pf-space-2);
+  color: var(--pf-muted);
+  font-size: var(--pf-text-sm);
+}
+
+.pf-strip-item strong { display: block; color: var(--pf-text); font-size: var(--pf-text-lg); }
+.pf-seg { max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--pf-border); border-radius: var(--pf-pill-radius); background: var(--pf-bg); }
+.pf-seg button { min-height: 36px; overflow-wrap: anywhere; }
+
+.pf-bars { min-width: 0; color: var(--pf-muted); }
+svg.pf-bars { display: block; width: 100%; height: auto; overflow: visible; }
+.pf-bar { fill: var(--pf-violet-2); background: var(--pf-bar-grad); border-radius: 5px 5px 0 0; }
+.pf-bar.faded { opacity: .45; }
+.pf-bar-peak { fill: var(--pf-violet); background: var(--pf-violet); }
+.pf-axis { color: var(--pf-muted); fill: currentColor; font-size: var(--pf-text-sm); }
+
+/* Div charts put a pf-bars-scale and pf-bars-plot inside pf-bars-columns.
+   Each pf-bar-column sets --pf-bar-height as a percentage of the axis maximum. */
+.pf-bars-columns { display: flex; gap: 10px; height: 190px; margin-top: 30px; }
+.pf-bars-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: calc(100% - 18px + 1.4em);
+  margin-top: -.7em;
+  line-height: 1.4;
+}
+
+.pf-bars-plot {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: calc(100% - 18px);
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  border-bottom: 1px solid var(--pf-border);
+  background: repeating-linear-gradient(to bottom, var(--pf-border) 0 1px, transparent 1px 25%);
+}
+
+.pf-bar-column { position: relative; display: flex; justify-content: center; height: 100%; min-width: 0; }
+.pf-bar-column .pf-bar { align-self: end; height: var(--pf-bar-height); width: min(100%, 44px); }
+.pf-bar-label { position: absolute; bottom: -22px; color: var(--pf-muted); font-size: .75rem; white-space: nowrap; }
+.pf-bar-column .pf-peak-tag { position: absolute; bottom: calc(var(--pf-bar-height) + 5px); white-space: nowrap; }
+
+.pf-peak-tag {
+  padding: 4px 8px;
+  border-radius: var(--pf-pill-radius);
+  background: var(--pf-indigo);
+  color: white;
+  font-size: var(--pf-text-sm);
+  font-weight: 700;
+}
+
+.pf-insight, .pf-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pf-space-3);
+  padding: var(--pf-space-3);
+  border-radius: var(--pf-control-radius);
+  background: var(--pf-violet-lo);
+  color: var(--pf-text);
+  font-size: var(--pf-text-sm);
+}
+
+.pf-insight { margin-top: var(--pf-space-3); }
+:is(.pf-insight, .pf-callout) strong { color: var(--pf-indigo); }
+.pf-callout { padding: var(--pf-space-4); }
+.pf-callout p { margin: var(--pf-space-1) 0 0; }
+
+.pf-donut { display: block; width: 100%; max-width: 160px; height: auto; margin-inline: auto; }
+.pf-donut-legend { margin: 0; padding: 0; list-style: none; font-size: var(--pf-text-sm); }
+.pf-donut-legend > :where(li, div) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) repeat(3, max-content);
+  align-items: center;
+  gap: var(--pf-space-2);
+  padding: var(--pf-space-2) 0;
+  border-bottom: 1px solid var(--pf-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-donut-legend > :last-child { border-bottom: 0; }
+.pf-donut-legend > * > :first-child { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.pf-trend { box-shadow: none; }
+.pf-trend .pf-v { font-size: var(--pf-text-lg); }
+svg.pf-spark { display: block; width: 100%; height: 40px; margin-top: var(--pf-space-2); color: var(--pf-tone, var(--pf-violet)); }
+
+.pf-mini, .pf-table { width: 100%; border-collapse: collapse; color: var(--pf-text); font-size: var(--pf-text-sm); }
+:is(.pf-mini, .pf-table) :where(th, td) { padding: 9px 6px; border-bottom: 1px solid var(--pf-border); text-align: start; }
+.pf-mini th { font-weight: 500; }
+.pf-mini td { text-align: end; font-weight: 700; }
+.pf-mini tfoot { background: var(--pf-violet-lo); }
+.pf-mini tfoot th { color: var(--pf-indigo); font-weight: 750; }
+.pf-table thead { background: var(--pf-surface-2); color: var(--pf-muted); }
+:is(.pf-mini, .pf-table) tbody tr:last-child > * { border-bottom: 0; }
+
+@media (max-width: 640px) {
+  .pf-head, .pf-hero, .pf-panel { padding: var(--pf-space-4); }
+  .pf-kpi, .pf-trend { padding: var(--pf-space-3); }
+  .pf-kpi:has(> .pf-ico) { column-gap: var(--pf-space-2); }
+  .pf-seg button { min-height: 44px; }
+  .pf-panel-h > :where(.pf-seg, .pf-btn) { margin-inline-start: 0; }
+  .pf-bars-columns { height: 162px; }
+  .pf-bars-plot { gap: 5px; }
+  .pf-bar-label { font-size: .7rem; }
+}
