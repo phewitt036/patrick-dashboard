@@ -136,7 +136,13 @@ const loaded = page => page.waitForFunction(
     document.querySelector('#thead')?.textContent.includes('Amount'), null, { timeout: 8000 });
   await loaded(page);
   const expSummary = await page.textContent('#summary');
-  check('expenses summarise spend', /7\d expense/.test(expSummary.replace(/\s+/g, ' ')) && /\$/.test(expSummary), expSummary);
+  // Against the API's own count, not a number: this once said "7\d expense",
+  // which was true in September and stopped being true as records came in.
+  const expTotal = (await (await fetch(`${base}/api/records/expenses?limit=1`)).json()).total;
+  check('expenses summarise spend',
+        Number.isInteger(expTotal) && expTotal > 0 &&
+        expSummary.replace(/\s+/g, ' ').includes(`${expTotal} expense`) && /\$/.test(expSummary),
+        `${expSummary} (API total ${expTotal})`);
 
   // --- responsive ---
   await page.setViewportSize({ width: 390, height: 844 });
