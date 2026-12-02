@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PatForce · Driving report component gallery</title>
+  <link rel="stylesheet" href="../public/patforce/theme.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--pf-text); background: var(--pf-bg); font: 1rem/1.4 var(--pf-font); }
+    .frame { width: min(100% - 40px, 1160px); margin-inline: auto; }
+    .masthead {
+      background: radial-gradient(ellipse at 88% 15%, #9355e0, transparent 59%), var(--pf-grad);
+      padding: 22px 0 54px;
+    }
+    .masthead svg, .callout-icon { width: 24px; height: 24px; flex: none; }
+    .masthead-row, .brand { display: flex; align-items: center; gap: 12px; }
+    .masthead-row { justify-content: space-between; flex-wrap: wrap; }
+    .brand { font-size: 1.25rem; font-weight: 750; letter-spacing: -.035em; }
+    .masthead .pf-range { color: #fff; background: #36208099; border-color: #ffffff38; }
+    .masthead h1 { margin: 22px 0 3px; font-size: clamp(2.2rem, 6vw, 3.3rem); line-height: 1.04; letter-spacing: -.06em; }
+    .masthead p { margin: 0; color: #f2eaff; }
+    .report { display: grid; gap: 16px; padding-bottom: 28px; }
+    .report-nav { position: relative; margin-top: -32px; }
+    .report-nav .pf-tabs { margin: -6px -8px 10px; }
+    .overview, .split { display: grid; grid-template-columns: minmax(0, 1.26fr) minmax(0, 1fr); gap: 16px; }
+    .overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+    .overview .pf-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .overview .pf-kpi { grid-template-columns: auto minmax(0, 1fr); }
+    .pf-btn:disabled { opacity: 1; }
+    button:disabled { cursor: default; }
+    .mix { display: grid; grid-template-columns: minmax(80px, 122px) minmax(0, 1fr); align-items: center; gap: 18px; }
+    .mix text { fill: var(--pf-text); }
+    .mix .pf-donut-legend { font-size: .75rem; }
+    [aria-labelledby="mix"] { display: flex; flex-direction: column; }
+    .mix { flex: 1; }
+    .hour-short { display: none; }
+    .takeaways { display: grid; gap: 12px; align-content: start; background: #f0e9fb; }
+    .takeaways .pf-panel-h { margin: 0; }
+    .takeaways .pf-callout { padding: 0; background: transparent; }
+    .callout-icon { color: var(--pf-violet); }
+    .table-scroll { overflow: auto; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    @media (max-width: 820px) {
+      .overview, .split { grid-template-columns: minmax(0, 1fr); }
+      .mix { grid-template-columns: minmax(84px, 150px) minmax(0, 1fr); }
+    }
+
+    @media (max-width: 640px) {
+      .frame { width: calc(100% - 24px); }
+      .masthead { padding-top: 16px; }
+      .masthead .pf-range { min-height: 44px; font-size: .75rem; }
+      .masthead h1 { margin-top: 18px; }
+      .report, .overview, .split { gap: 12px; }
+      .report-nav .pf-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .report-nav .pf-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+      .report-nav .pf-chip { padding-inline: 4px; font-size: .75rem; }
+      .overview .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pf-trends { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .pf-trend { padding: 8px; }
+      .pf-trend .pf-k, .pf-trend .pf-delta { font-size: .74rem; }
+      .mix { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .hour-long { display: none; }
+      .hour-short { display: inline; }
+    }
+
+    @media (max-width: 360px) {
+      .pf-trends { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="pf-head masthead">
+    <div class="frame">
+      <div class="masthead-row">
+        <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19v-4m5 4v-8m5 8V7m5 12V3" stroke-width="3.4"/></svg> PatForce</div>
+        <button class="pf-range" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg> Dec 1–31, 2026 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <h1>Driving Report</h1>
+      <p>December 2026 · Static component gallery · Sample data</p>
+    </div>
+  </header>
+
+  <main class="frame report">
+    <nav class="pf-panel report-nav" aria-label="PatForce sections and report periods">
+      <div class="pf-tabs" aria-label="PatForce sections">
+        <button class="pf-tab" type="button" disabled aria-current="page">Report</button>
+        <button class="pf-tab" type="button" disabled>Income</button>
+        <button class="pf-tab" type="button" disabled>Expenses</button>
+        <button class="pf-tab" type="button" disabled>Shifts</button>
+        <button class="pf-tab" type="button" disabled>Weeks</button>
+        <button class="pf-tab" type="button" disabled>Months</button>
+      </div>
+      <div class="pf-chips" role="group" aria-label="Report period">
+        <button class="pf-chip" type="button" disabled aria-pressed="false">This week</button>
+        <button class="pf-chip" type="button" disabled aria-pressed="false">Last week</button>
+        <button class="pf-chip" type="button" disabled aria-pressed="true">This month</button>
+        <button class="pf-chip" type="button" disabled aria-pressed="false">All time</button>
+      </div>
+    </nav>
+
+    <section class="overview" aria-label="Earnings overview">
+      <div class="pf-hero">
+        <div>
+          <span class="pf-hero-k">Per hour on the clock</span>
+          <strong class="pf-hero-v">$60.00<span class="pf-hero-unit">/hr</span></strong>
+          <span class="pf-delta up">↑ 9.1% vs. prior · 14 vs. 15 shifts</span>
+        </div>
+        <svg class="pf-hero-line" viewBox="0 0 300 120" fill="none" aria-hidden="true">
+          <path d="M0 102C31 93 40 63 73 65S111 88 138 69s39-35 65-29 48 12 58-8 29-24 39-25v113H0Z" fill="currentColor" opacity=".2"/>
+          <path d="M0 102C31 93 40 63 73 65S111 88 138 69s39-35 65-29 48 12 58-8 29-24 39-25" stroke="currentColor" stroke-width="2.5"/>
+        </svg>
+      </div>
+      <div class="pf-kpis">
+        <div class="pf-kpi t-indigo">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 4 16 4 16 0V6M4 12v6c0 4 16 4 16 0v-6"/></svg></span><span class="pf-k">Gross earnings</span>
+          <strong class="pf-v">$2,160.00</strong><span class="pf-delta up">↑ 12.5% vs. prior</span>
+        </div>
+        <div class="pf-kpi t-rose">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></svg></span><span class="pf-k">Expenses</span>
+          <strong class="pf-v">$126.00</strong><span class="pf-delta down">↑ 5.0% vs. prior</span>
+        </div>
+        <div class="pf-kpi t-green">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 4 16 4 16 0V6M4 12v6c0 4 16 4 16 0v-6"/></svg></span><span class="pf-k">Net profit</span>
+          <strong class="pf-v">$2,034.00</strong><span class="pf-delta up">↑ 13.0% vs. prior</span>
+        </div>
+        <div class="pf-kpi t-violet">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2m-4-13h4"/></svg></span><span class="pf-k">Per shift hour</span>
+          <strong class="pf-v">$60.00</strong><span class="pf-delta up">↑ 9.1% vs. prior</span>
+        </div>
+        <div class="pf-kpi t-amber">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 3 21m14-18 4 18m-9-18v3m0 4v3m0 4v4"/></svg></span><span class="pf-k">Per mile</span>
+          <strong class="pf-v">$1.80</strong><span class="pf-s"><span class="pf-delta flat" aria-hidden="true">—</span> No prior value</span>
+        </div>
+        <div class="pf-kpi t-teal">
+          <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2m-4-13h4"/></svg></span><span class="pf-k">Per active hour</span>
+          <strong class="pf-v">$72.00</strong><span class="pf-delta up">↑ 5.9% vs. prior</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pf-strip" aria-label="Trip and driving totals">
+      <div class="pf-strip-item"><span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 10 2-5h10l2 5M3 17v-5l2-2h14l2 2v5H3Zm2 0v2m14-2v2M6 14h2m8 0h2"/></svg></span><div>Trips<strong>120</strong></div></div>
+        <div class="pf-strip-item"><span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2m-4-13h4"/></svg></span><div>Driving time<strong>36 hr</strong></div></div>
+        <div class="pf-strip-item"><span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 3 21m14-18 4 18m-9-18v3m0 4v3m0 4v4"/></svg></span><div>Total miles<strong>1,200 mi</strong></div></div>
+        <div class="pf-strip-item"><span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 4 16 4 16 0V6M4 12v6c0 4 16 4 16 0v-6"/></svg></span><div>Profit per mile<strong>$1.70</strong></div></div>
+    </section>
+
+    <div class="split">
+      <section class="pf-panel" aria-labelledby="hourly">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 17v-5m5 5V8m5 9V5"/></svg></span><h2 id="hourly">Hourly Earnings</h2><p>11 AM–7 PM</p><div class="pf-seg" role="group" aria-label="Chart measures"><button type="button" disabled aria-pressed="true">Earnings</button><button type="button" disabled aria-pressed="false">Trips</button><button type="button" disabled aria-pressed="false">Per hour</button></div>
+      </div>
+        <div class="pf-bars pf-bars-columns">
+        <div class="pf-bars-scale pf-axis" aria-hidden="true"><span>$400</span><span>$300</span><span>$200</span><span>$100</span><span>$0</span></div>
+        <ul class="pf-bars-plot">
+          <li class="pf-bar-column" style="--pf-bar-height: 19%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">11 AM</span><span class="hour-short">11a</span></span><span class="sr-only">11 AM, $76</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 30.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">Noon</span><span class="hour-short">12p</span></span><span class="sr-only">Noon, $122</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 36.75%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">1 PM</span><span class="hour-short">1p</span></span><span class="sr-only">1 PM, $147</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 47.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">2 PM</span><span class="hour-short">2p</span></span><span class="sr-only">2 PM, $190</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 59.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">3 PM</span><span class="hour-short">3p</span></span><span class="sr-only">3 PM, $238</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 77.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">4 PM</span><span class="hour-short">4p</span></span><span class="sr-only">4 PM, $310</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 90.5%">
+            <span class="pf-bar pf-bar-peak" aria-hidden="true"></span><span class="pf-peak-tag" aria-hidden="true">$362</span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">5 PM</span><span class="hour-short">5p</span></span><span class="sr-only">5 PM, $362</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 66.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">6 PM</span><span class="hour-short">6p</span></span><span class="sr-only">6 PM, $266</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 43.5%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label" aria-hidden="true"><span class="hour-long">7 PM</span><span class="hour-short">7p</span></span><span class="sr-only">7 PM, $174</span>
+          </li>
+        </ul>
+      </div>
+        <div class="pf-insight"><span class="callout-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></svg></span><div><strong>Peak hour</strong> · 5 PM earned $362 across the period.</div></div>
+      </section>
+
+      <section class="pf-panel" aria-labelledby="mix">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 5"/></svg></span><h2 id="mix">By Ride Type</h2>
+      </div>
+        <div class="mix">
+          <svg class="pf-donut" viewBox="0 0 100 100" aria-hidden="true">
+            <g fill="none" stroke-width="14" transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="39" pathLength="100" stroke="var(--pf-violet)" stroke-dasharray="60 40" stroke-dashoffset="0"/><circle cx="50" cy="50" r="39" pathLength="100" stroke="var(--pf-blue)" stroke-dasharray="20 80" stroke-dashoffset="-60"/><circle cx="50" cy="50" r="39" pathLength="100" stroke="var(--pf-teal)" stroke-dasharray="12.5 87.5" stroke-dashoffset="-80"/><circle cx="50" cy="50" r="39" pathLength="100" stroke="#a99bc4" stroke-dasharray="7.5 92.5" stroke-dashoffset="-92.5"/></g>
+            <text x="50" y="49" text-anchor="middle" font-size="18" font-weight="750">120</text>
+            <text x="50" y="63" text-anchor="middle" font-size="10">Trips</text>
+          </svg>
+          <ul class="pf-donut-legend" aria-label="Ride counts, trip shares and earnings">
+            <li><span style="color:var(--pf-violet)" aria-hidden="true"></span><strong>Regular</strong><span>72 trips</span><span>60%</span><span>$1,080.00</span></li>
+          <li><span style="color:var(--pf-blue)" aria-hidden="true"></span><strong>Comfort</strong><span>24 trips</span><span>20%</span><span>$480.00</span></li>
+          <li><span style="color:var(--pf-teal)" aria-hidden="true"></span><strong>Airport</strong><span>15 trips</span><span>12.5%</span><span>$375.00</span></li>
+          <li><span style="color:#a99bc4" aria-hidden="true"></span><strong>Reservations</strong><span>9 trips</span><span>7.5%</span><span>$225.00</span></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="split">
+      <section class="pf-panel" aria-labelledby="trends">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 5-5 4 3 8-9m-6 0h6v6"/></svg></span><h2 id="trends">Key Trends</h2>
+      </div>
+        <div class="pf-trends">
+          <div class="pf-trend t-violet">
+          <span class="pf-k">Gross earnings</span><strong class="pf-v">$2,160.00</strong><span class="pf-delta up">↑ 12.5%</span>
+          <svg class="pf-spark" viewBox="0 0 144 40" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="0,40 0,35 22,26 40,30 59,19 80,23 102,11 120,15 144,5 144,40" fill="currentColor" opacity=".12"/>
+            <polyline points="0,35 22,26 40,30 59,19 80,23 102,11 120,15 144,5" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </svg>
+        </div>
+        <div class="pf-trend t-indigo">
+          <span class="pf-k">Hourly rate</span><strong class="pf-v">$60.00</strong><span class="pf-delta up">↑ 9.1%</span>
+          <svg class="pf-spark" viewBox="0 0 144 40" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="0,40 0,33 20,24 40,27 57,20 78,22 96,11 119,16 144,5 144,40" fill="currentColor" opacity=".12"/>
+            <polyline points="0,33 20,24 40,27 57,20 78,22 96,11 119,16 144,5" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </svg>
+        </div>
+        <div class="pf-trend t-teal">
+          <span class="pf-k">Miles</span><strong class="pf-v">1,200 mi</strong><span class="pf-delta up">↑ 6.7%</span>
+          <svg class="pf-spark" viewBox="0 0 144 40" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="0,40 0,34 19,28 40,33 60,23 81,24 100,15 120,20 144,7 144,40" fill="currentColor" opacity=".12"/>
+            <polyline points="0,34 19,28 40,33 60,23 81,24 100,15 120,20 144,7" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </svg>
+        </div>
+        </div>
+      </section>
+      <section class="pf-panel takeaways" aria-labelledby="insights">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></svg></span><h2 id="insights">Insights</h2>
+      </div>
+        <div class="pf-callout"><div><strong>When to work</strong><p>Friday was the strongest day at $480. The highest-earning hour began at 5 PM.</p></div></div>
+        <div class="pf-callout"><div><strong>Overall takeaway</strong><p>Gross earnings rose 12.5% and earnings per shift hour rose 9.1%.</p></div></div>
+      </section>
+    </div>
+
+    <div class="split">
+      <section class="pf-panel" aria-labelledby="weekdays">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3 3 21m14-18 4 18m-9-18v3m0 4v3m0 4v4"/></svg></span><h2 id="weekdays">Earnings by Day of Week</h2><div class="pf-seg" role="group" aria-label="Chart measures"><button type="button" disabled aria-pressed="false">By hour</button><button type="button" disabled aria-pressed="true">By day</button></div>
+      </div>
+        <div class="pf-bars pf-bars-columns">
+        <div class="pf-bars-scale pf-axis" aria-hidden="true"><span>$600</span><span>$450</span><span>$300</span><span>$150</span><span>$0</span></div>
+        <ul class="pf-bars-plot">
+          <li class="pf-bar-column" style="--pf-bar-height: 35%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Sun</span><span class="sr-only">, $210</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 43.333333333333336%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Mon</span><span class="sr-only">, $260</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 38.333333333333336%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Tue</span><span class="sr-only">, $230</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 49.166666666666664%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Wed</span><span class="sr-only">, $295</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 56.666666666666664%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Thu</span><span class="sr-only">, $340</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 80%">
+            <span class="pf-bar pf-bar-peak" aria-hidden="true"></span><span class="pf-peak-tag" aria-hidden="true">$480</span><span class="pf-bar-label">Fri</span><span class="sr-only">, $480</span>
+          </li>
+          <li class="pf-bar-column" style="--pf-bar-height: 57.49999999999999%">
+            <span class="pf-bar" aria-hidden="true"></span><span class="pf-bar-label">Sat</span><span class="sr-only">, $345</span>
+          </li>
+        </ul>
+      </div>
+      </section>
+      <section class="pf-panel" aria-labelledby="expenses">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></svg></span><h2 id="expenses">Expense Summary</h2><button class="pf-btn pf-btn-ghost" type="button" disabled>+ Add expense</button>
+      </div>
+        <table class="pf-mini">
+          <tbody>
+            <tr><th scope="row">Fuel</th><td>$36.00</td></tr>
+            <tr><th scope="row">Charging</th><td>$78.00</td></tr>
+            <tr><th scope="row">Maintenance</th><td>$12.00</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Total expenses</th><td>$126.00</td></tr></tfoot>
+        </table>
+      </section>
+    </div>
+
+    <div class="split">
+      <section class="pf-panel" aria-labelledby="reservation">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg></span><h2 id="reservation">Reservation Summary</h2>
+      </div>
+        <table class="pf-mini">
+          <tbody><tr><th scope="row">Trips</th><td>9</td></tr><tr><th scope="row">Earnings</th><td>$225.00</td></tr></tbody>
+        </table>
+      </section>
+      <section class="pf-panel" aria-labelledby="airport">
+        <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14l16-9-5 15-3-6-8 0Zm8 0 8-9"/></svg></span><h2 id="airport">Airport Summary</h2>
+      </div>
+        <table class="pf-mini">
+          <tbody><tr><th scope="row">Trips</th><td>15</td></tr><tr><th scope="row">Earnings</th><td>$375.00</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="pf-panel" aria-labelledby="recent">
+      <div class="pf-panel-h">
+        <span class="pf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2m-4-13h4"/></svg></span><h2 id="recent">Recent Shifts</h2><button class="pf-btn pf-btn-primary" type="button" disabled>View shifts</button>
+      </div>
+      <div class="table-scroll">
+        <table class="pf-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Trips</th><th scope="col">Shift time</th><th scope="col">Earnings</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Dec 18</th><td>13</td><td>4 hr</td><td>$240.00</td></tr>
+            <tr><th scope="row">Dec 19</th><td>9</td><td>3 hr</td><td>$165.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
