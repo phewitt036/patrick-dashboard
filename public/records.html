@@ -232,6 +232,7 @@
   .thin { color: var(--muted); font-size: 11px; }
   .grain { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .grain button[aria-pressed="true"] { background: var(--accent, #2563eb); color: #fff; }
+  .bar .save-img { margin-left: auto; }
   tr.tappable { cursor: pointer; }
   tr.tappable:hover { background: var(--surface2); }
 
@@ -961,7 +962,12 @@
           type: 'date', value: report.date,
           onchange: e => { report.date = e.target.value; renderReport(); }
         })
-      ])
+      ]),
+      el('button', {
+        class: 'save-img', text: 'Save as image',
+        title: 'The whole report as one picture, to share or upload (to ChatGPT, say)',
+        onclick: e => saveReportImage(body, e.currentTarget)
+      })
     ]);
 
     const body = el('div', {}, el('div', { class: 'empty', text: 'Loading…' }));
@@ -1043,6 +1049,110 @@
           `They are kept in the database and in reconciliation, but no rate can be drawn from them.`;
       }).catch(() => {});
     }).catch(e => body.replaceChildren(el('div', { class: 'empty', text: e.message })));
+  }
+
+  // ------------------------------------------------------------ save as image
+  // The report as ONE picture, so it can go to ChatGPT (or anyone) in a single
+  // upload (Patrick, 2026-12-01). No library: the report is copied with every
+  // element's computed style written onto it - which also resolves the CSS
+  // variables the charts are coloured with - wrapped in an SVG <foreignObject>,
+  // drawn onto a canvas and saved as PNG. Nothing leaves the phone: the picture
+  // is made here and handed to the share sheet, or downloaded.
+  async function saveReportImage(node, button) {
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Making image…';
+    try {
+      const width = Math.ceil(node.getBoundingClientRect().width);
+      const pad = 20;
+      const title = document.createElement('div');
+      title.textContent = 'Patforce report  ·  saved ' + new Date().toLocaleString('en-US',
+        { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const wrap = document.createElement('div');
+      wrap.style.cssText = `position:absolute;left:-100000px;top:0;width:${width + pad * 2}px;` +
+        `padding:${pad}px;background:${getComputedStyle(document.body).backgroundColor};`;
+      title.style.cssText = 'font:600 15px var(--ui);color:var(--text);margin-bottom:12px';
+      wrap.append(title, node.cloneNode(true));
+      document.body.append(wrap);
+
+      // Copy computed styles from the live page onto the off-screen copy, element
+      // by element, so the picture looks exactly like the screen.
+      const live = [wrap, ...wrap.querySelectorAll('*')];
+      const copy = wrap.cloneNode(true);
+      const copies = [copy, ...copy.querySelectorAll('*')];
+      const styleText = cs => { let css = ''; for (const prop of cs) css += `${prop}:${cs.getPropertyValue(prop)};`; return css; };
+      // ::before / ::after are not elements, so they do not survive the copy. The
+      // phone layout prints each table's column names that way (data-label), so
+      // they are made into real spans here.
+      const pseudoText = (src, content) => {
+        if (!content || content === 'none' || content === 'normal') return null;
+        const attr = /^attr\(([\w-]+)\)$/.exec(content);
+        if (attr) return src.getAttribute(attr[1]) || '';
+        const quoted = /^"(.*)"$/.exec(content);
+        return quoted ? quoted[1].replace(/\\"/g, '"') : null;
+      };
+      live.forEach((src, i) => {
+        const dst = copies[i];
+        dst.setAttribute('style', styleText(getComputedStyle(src)));
+        dst.removeAttribute('class');
+        if (src.tagName === 'INPUT') { dst.setAttribute('value', src.value); return; }
+        if (src instanceof SVGElement) return;
+        for (const where of ['::before', '::after']) {
+          const pcs = getComputedStyle(src, where);
+          const text = pseudoText(src, pcs.content);
+          if (text === null) continue;
+          const span = document.createElement('span');
+          span.textContent = text;
+          span.setAttribute('style', styleText(pcs));
+          if (where === '::before') dst.prepend(span); else dst.append(span);
+        }
+      });
+      const height = Math.ceil(wrap.getBoundingClientRect().height);
+      wrap.remove();
+      copy.style.position = 'static';
+      copy.style.left = '0';
+
+      const xml = new XMLSerializer().serializeToString(copy);
+      const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${width + pad * 2}" height="${height}">` +
+        `<foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
+      const img = new Image();
+      await new Promise((ok, no) => {
+        img.onload = ok;
+        img.onerror = () => no(new Error('The picture could not be drawn.'));
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+      });
+
+      // Sharp on a phone, but kept under the size a browser canvas will hold.
+      const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1, 16000 / height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round((width + pad * 2) * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      const blob = await new Promise((ok, no) =>
+        canvas.toBlob(b => b ? ok(b) : no(new Error('The picture could not be saved.')), 'image/png'));
+
+      const name = `patforce-report-${report.grain}-${report.date}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      // The phone's share sheet sends it straight to the ChatGPT app; a computer downloads it.
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Patforce report' }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (e) {
+      alert(e.message || 'The picture could not be made.');
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 
   // ------------------------------------------------------------- ride types
@@ -1398,12 +1508,13 @@
           text: t, 'aria-pressed': String(metric === k),
           onclick: () => { mixScope.metric = k; draw(); }
         })));
+      // replaceChildren prints a null as the word "null", so the optional note is spread in or not at all.
       body.replaceChildren(
         toggle,
         // A shift spans many hours of the day, so on the clock is by weekday only.
-        metric === 'clockPerHour' ? el('div', { class: 'thin', style: 'margin-top:10px', text:
+        ...(metric === 'clockPerHour' ? [el('div', { class: 'thin', style: 'margin-top:10px', text:
           'On the clock: everything earned on a shift (every app) divided by the hours clocked in, waiting included. ' +
-          'A shift covers many hours of the day, so this one is by weekday only.' }) : null,
+          'A shift covers many hours of the day, so this one is by weekday only.' })] : []),
         // The hours need a time: off the screen, or when the screenshot arrived.
         ...(placed && metric !== 'clockPerHour' ? [
           el('div', { class: 'thin', style: 'margin-top:10px', text: when.approx ? 'By hour of day (approximate)' : 'By hour of day' }),
