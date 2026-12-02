@@ -11,6 +11,7 @@
   const calendarDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const calendarDayWithYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   const presets = [
+    ['today', 'Today'],
     ['this-week', 'This week'], ['last-week', 'Last week'], ['this-month', 'This month'], ['all', 'All time']
   ];
   const metrics = [
