@@ -39,6 +39,7 @@ which exist only inside the dev org and nowhere else.
 | `db/BACKUP.md` | nightly backups, the boss/bee arrangement, restoring |
 | `db/SECURITY.md` | what was fixed, what was checked, what is knowingly accepted |
 | `test/README.md` | which database each of the eight suites expects |
+| `PLAN-patforce-redesign.md` | the redesign: who built what, the report API's shape, what had to be kept |
 
 Commit messages carry the why for individual decisions. They are long on
 purpose.
@@ -74,5 +75,10 @@ The two Playwright suites take `CHROME_PATH` if the bundled browser is missing.
     npm run test:paths      (no database)
     psql -d <empty-scratch> -f db/test_schema.sql
 
-Green as of the last change: schema 42, income 45, records 45, ingest 46,
-records browser 16, gig browser 25, ride mix 51, paths 337, both reconciliations.
+As of the PatForce redesign (2026-12-02; the browser suites on a restored copy
+of the real data): schema tests pass, income 45, records 76, report 58,
+records browser 16, ride mix 51, paths 337, gig-ledger ingest 62. Two known
+and older than the redesign: gig browser 24/25 (the legacy Gig page scrolls
+sideways on a phone) and ingest stopping on the one-open-shift rule; both do
+the same on the commit before it. No view or formula changed, so the
+reconciliations stand. `npm run test:report` wants an empty scratch database.
