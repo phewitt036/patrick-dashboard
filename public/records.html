@@ -233,6 +233,15 @@
   .grain { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .grain button[aria-pressed="true"] { background: var(--accent, #2563eb); color: #fff; }
   .bar .save-img { margin-left: auto; }
+  #imgdlg[open] { width: min(720px, calc(100vw - 24px)); max-height: 90vh; display: flex; flex-direction: column; }
+  #imgdlg .dlg-head { flex: 0 0 auto; }
+  #imgdlg .img-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 20px 20px; }
+  #imgdlg .hint { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .img-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .img-part { margin: 0 0 18px; }
+  .img-part img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .img-part figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .img-part figcaption .hint { flex: 1; margin: 0; }
   tr.tappable { cursor: pointer; }
   tr.tappable:hover { background: var(--surface2); }
 
@@ -965,7 +974,7 @@
       ]),
       el('button', {
         class: 'save-img', text: 'Save as image',
-        title: 'The whole report as one picture, to share or upload (to ChatGPT, say)',
+        title: 'The whole report as pictures, to copy, save or share (to ChatGPT, say)',
         onclick: e => saveReportImage(body, e.currentTarget)
       })
     ]);
@@ -1057,7 +1066,7 @@
   // element's computed style written onto it - which also resolves the CSS
   // variables the charts are coloured with - wrapped in an SVG <foreignObject>,
   // drawn onto a canvas and saved as PNG. Nothing leaves the phone: the picture
-  // is made here and handed to the share sheet, or downloaded.
+  // is made here and shown in a panel to copy, save or share.
   async function saveReportImage(node, button) {
     const label = button.textContent;
     button.disabled = true;
@@ -1108,6 +1117,26 @@
         }
       });
       const height = Math.ceil(wrap.getBoundingClientRect().height);
+      // Sharp on a phone, but kept under the size a browser canvas will hold.
+      const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1, 16000 / height));
+      // ChatGPT shrinks a picture until its long side is about 2000 pixels, so
+      // one tall picture came out too small to read (Patrick, 2026-12-02). The
+      // report is cut into parts no taller than that.
+      const maxCss = Math.floor(2000 / scale);
+      // Places it may be cut: under each section, and inside a tall one under
+      // each row or shift. Never straight under a heading or a row of buttons,
+      // which would be parted from what they belong to.
+      const top0 = wrap.getBoundingClientRect().top;
+      const cuts = [];
+      const collect = (n, depth) => {
+        for (const kid of (n.tagName === 'TABLE' ? n.querySelectorAll('tbody > tr') : n.children)) {
+          if (kid.tagName === 'THEAD') continue;
+          if (!kid.classList.contains('rpt-h') && !kid.classList.contains('grain'))
+            cuts.push(Math.ceil(kid.getBoundingClientRect().bottom - top0));
+          if (depth < 3 && kid.getBoundingClientRect().height > maxCss / 2) collect(kid, depth + 1);
+        }
+      };
+      collect(wrap.children[1], 0);
       wrap.remove();
       copy.style.position = 'static';
       copy.style.left = '0';
@@ -1122,37 +1151,120 @@
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
       });
 
-      // Sharp on a phone, but kept under the size a browser canvas will hold.
-      const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1, 16000 / height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round((width + pad * 2) * scale);
       canvas.height = Math.round(height * scale);
       const ctx = canvas.getContext('2d');
       ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0);
-      const blob = await new Promise((ok, no) =>
-        canvas.toBlob(b => b ? ok(b) : no(new Error('The picture could not be saved.')), 'image/png'));
-
-      const name = `patforce-report-${report.grain}-${report.date}.png`;
-      const file = new File([blob], name, { type: 'image/png' });
-      // The phone's share sheet sends it straight to the ChatGPT app; a computer downloads it.
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Patforce report' }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
+      const pages = [];
+      for (let start = 0; start < height - 1;) {
+        const limit = start + maxCss;
+        // A sliver left at the end goes on the last part rather than its own.
+        if (limit + maxCss * 0.15 >= height) { pages.push([start, height]); break; }
+        const fit = cuts.filter(c => c > start + maxCss * 0.25 && c <= limit);
+        const end = fit.length ? Math.max(...fit) : limit;
+        pages.push([start, end]);
+        start = end;
       }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      const bg = getComputedStyle(document.body).backgroundColor;
+      const base = `patforce-report-${report.grain}-${report.date}`;
+      const parts = [];
+      for (const [i, [y0, y1]] of pages.entries()) {
+        const topPad = i ? pad : 0, botPad = i < pages.length - 1 ? pad : 0;
+        const c = document.createElement('canvas');
+        c.width = canvas.width;
+        c.height = Math.round((y1 - y0 + topPad + botPad) * scale);
+        const g = c.getContext('2d');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(canvas, 0, Math.round(y0 * scale), canvas.width, Math.round((y1 - y0) * scale),
+          0, Math.round(topPad * scale), canvas.width, Math.round((y1 - y0) * scale));
+        const blob = await new Promise((ok, no) =>
+          c.toBlob(b => b ? ok(b) : no(new Error('The picture could not be saved.')), 'image/png'));
+        const name = pages.length > 1 ? `${base}-part${i + 1}of${pages.length}.png` : `${base}.png`;
+        parts.push({ blob, name, url: URL.createObjectURL(blob) });
+      }
+      showReportImages(parts);
     } catch (e) {
       alert(e.message || 'The picture could not be made.');
     } finally {
       button.disabled = false;
       button.textContent = label;
     }
+  }
+
+  // The pictures are shown in a panel with plain buttons, rather than sent
+  // straight to a share sheet: on Windows Chrome that opened the Windows share
+  // box and nothing was saved, and on the phone the share could fail (Patrick,
+  // 2026-12-02). Each picture can be copied (then pasted into ChatGPT) or saved;
+  // long-press or right-click on a picture works too.
+  function showReportImages(parts) {
+    let dlg = $('#imgdlg');
+    if (!dlg) {
+      dlg = el('dialog', { id: 'imgdlg' });
+      document.body.append(dlg);
+      dlg.addEventListener('close', () => {
+        for (const p of dlg._parts || []) URL.revokeObjectURL(p.url);
+        dlg.replaceChildren();
+      });
+    }
+    dlg._parts = parts;
+    const flash = (b, text) => {
+      const was = b.dataset.label || (b.dataset.label = b.textContent);
+      b.textContent = text;
+      setTimeout(() => { b.textContent = was; }, 2500);
+    };
+    const save = p => {
+      const a = el('a', { href: p.url, download: p.name });
+      document.body.append(a); a.click(); a.remove();
+    };
+    const copy = async (p, b) => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': p.blob })]);
+        flash(b, 'Copied. Now paste it');
+      } catch (e) {
+        flash(b, 'Could not copy. Use Save');
+      }
+    };
+    const many = parts.length > 1;
+    const files = parts.map(p => new File([p.blob], p.name, { type: 'image/png' }));
+    const phone = matchMedia('(pointer: coarse)').matches;
+    const canShare = phone && navigator.canShare && navigator.canShare({ files });
+    const top = [];
+    if (canShare) top.push(el('button', { class: 'primary', text: many ? 'Share all ' + parts.length : 'Share',
+      onclick: async e => {
+        try { await navigator.share({ files }); }
+        catch (err) { if (err.name !== 'AbortError') flash(e.currentTarget, 'Could not share. Use Save'); }
+      } }));
+    top.push(el('button', { class: canShare ? '' : 'primary', text: many ? 'Save all ' + parts.length : 'Save',
+      onclick: async e => {
+        const b = e.currentTarget;
+        for (const p of parts) { save(p); await new Promise(r => setTimeout(r, 400)); }
+        flash(b, phone ? 'Saved to Downloads' : 'Saved to your Downloads folder');
+      } }));
+
+    dlg.replaceChildren(
+      el('div', { class: 'dlg-head' }, [
+        el('h2', { text: many ? `Report as ${parts.length} pictures` : 'Report picture' }),
+        el('button', { type: 'button', class: 'link-btn', text: 'Close', onclick: () => dlg.close() })
+      ]),
+      el('div', { class: 'img-body' }, [
+        el('p', { class: 'hint', text: many
+          ? 'Cut into parts so ChatGPT can read every number. Send them all in one message.'
+          : 'Copy it and paste it into ChatGPT, or save it.' }),
+        el('div', { class: 'img-actions' }, top),
+        ...parts.map((p, i) => el('figure', { class: 'img-part' }, [
+          el('img', { src: p.url, alt: `Report part ${i + 1}` }),
+          el('figcaption', {}, [
+            el('span', { class: 'hint', text: many ? `Part ${i + 1} of ${parts.length}` : p.name }),
+            el('button', { type: 'button', text: 'Copy', onclick: e => copy(p, e.currentTarget) }),
+            el('button', { type: 'button', text: 'Save', onclick: () => save(p) })
+          ])
+        ]))
+      ])
+    );
+    dlg.showModal();
   }
 
   // ------------------------------------------------------------- ride types
