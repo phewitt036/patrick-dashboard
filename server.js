@@ -270,11 +270,20 @@ app.use('/api/pimax', requireAuth, require('./routes/pimax'));
 // Rate limited because it is the one route reachable from the internet without
 // a browser session. The key is 256 bits and not worth guessing, but a limit
 // also keeps anyone who finds the URL from spending a Pi's CPU on it.
+//
+// Not counted: a caller on this machine itself. gig-ledger's daily sync runs on
+// boss and re-sends a month of shifts, trips and expenses (2026-12-01), which is
+// more than 300 requests. The real TCP peer is checked, not req.ip (trust proxy
+// makes that a header), and anything carrying a proxy header is counted, so a
+// tunnel connector added on boss later would still be limited.
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const ingestLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  skip: (req) => LOOPBACK.has(req.socket.remoteAddress)
+    && !req.get('cf-connecting-ip') && !req.get('x-forwarded-for')
 });
 app.use('/api/ingest', ingestLimiter, express.json({ limit: '2mb' }), require('./routes/ingest'));
 
