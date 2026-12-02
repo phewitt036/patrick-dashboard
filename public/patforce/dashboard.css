@@ -1,24 +1,25 @@
   :root {
-    --bg:        #f4f5f7;
-    --surface:   #ffffff;
-    --surface2:  #f0f2f5;
-    --border:    #e4e7ec;
-    --border-2:  #d0d5dd;
-    --line:      #e4e7ec;
-    --text:      #0f1219;
-    --muted:     #5b6472;
-    --dim:       #98a1af;
-    --accent:    #4f46e5;
-    --accent-lo: #eef0fe;
-    --pos:       #0a7a4f;
+    --bg:        var(--pf-bg);
+    --surface:   var(--pf-surface);
+    --surface2:  var(--pf-surface-2);
+    --border:    var(--pf-border);
+    --border-2:  #cfc4e8;
+    --line:      var(--pf-border);
+    --text:      var(--pf-text);
+    --muted:     var(--pf-muted);
+    --dim:       var(--pf-dim);
+    --accent:    var(--pf-violet);
+    --accent-lo: var(--pf-violet-lo);
+    --pos:       var(--pf-up);
     --pos-lo:    #e6f5ee;
-    --neg:       #b3341d;
-    --neg-lo:    #fdeeea;
+    --neg:       var(--pf-down);
+    --neg-lo:    #fff0f3;
     --warn:      #8a5a00;
     --warn-lo:   #fdf3e0;
-    --shadow:    0 1px 2px rgba(16,24,40,0.05);
-    --ui:  system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+    --shadow:    var(--pf-shadow);
+    --ui:       var(--pf-font);
+    --page-max: 1180px;
+    --page-pad: clamp(12px, 3vw, 32px);
 
     /* Categorical slots for the services. Each belongs to a service by NAME -
        srcSlot() below - not to its position in the list, so Uber stays blue even
@@ -31,15 +32,22 @@
     --src2: #eb6834;  --src2-ink: #b24a1c;
     --src3: #1baf7a;  --src3-ink: #0f7355;
     --src4: #98a1af;  --src4-ink: #5b6472;
-    --grid: #eceef2;
+    --grid: var(--pf-border);
   }
 
   /* ---- charts ---- */
-  .plot { width: 100%; display: block; overflow: visible; margin-top: 10px; }
+  .plot { width: 100%; display: block; overflow: visible; margin-top: var(--pf-space-4); }
   .gridline { stroke: var(--grid); stroke-width: 1; }
   .vaxis { fill: var(--dim); font-size: 11px; font-family: var(--ui); }
-  .vval  { fill: var(--muted); font-size: 11px; font-weight: 600; font-family: var(--mono); }
-  .seg-in{ fill: #fff; font-size: 12px; font-weight: 700; font-family: var(--mono); }
+  .vval  { fill: var(--muted); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .seg-in{ fill: #090610; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* Large chart ranges can place ticks closer together than their text height.
+     Keep the scale endpoints readable and leave the exact values on the marks. */
+  .plot > g:has(> .vaxis[x="0"]:nth-child(7 of .vaxis[x="0"])) >
+    :is(.gridline:not(:nth-child(1 of .gridline), :nth-last-child(1 of .gridline)),
+        .vaxis[x="0"]:not(:nth-child(1 of .vaxis[x="0"]), :nth-last-child(1 of .vaxis[x="0"]))) {
+    display: none;
+  }
   .vbar  { transition: opacity .12s; }
   .vbar:hover, .dot:hover { opacity: .78; }
   /* A partial month is drawn lighter so it cannot be read as a slump. */
@@ -50,14 +58,19 @@
                   color: var(--muted); margin-top: 10px; }
   .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
                     margin-right: 6px; vertical-align: -1px; }
-  .meter { margin-top: 12px; }
-  .meter-track { fill: var(--surface2); }
+  .meter { margin-top: var(--pf-space-4); }
+  .meter-track { fill: var(--accent-lo); }
   .meter-mark  { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
-  .meter-labels { display: flex; justify-content: space-between; gap: 12px;
-                  font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .meter-labels { display: grid; gap: var(--pf-space-3);
+                  font-size: var(--pf-text-sm); color: var(--muted); margin-top: var(--pf-space-2); }
+  .meter-labels:has(.right) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meter-labels > span { container-type: inline-size; }
   .meter-labels .right { text-align: right; }
-  .meter-labels b { color: var(--text); font-family: var(--mono); font-weight: 600; }
-  .src-row { display: flex; align-items: center; gap: 11px; padding: 9px 0;
+  .meter-labels b {
+    display: block; color: var(--text); font-size: min(1rem, 15cqi);
+    font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap;
+  }
+  .src-row { display: flex; align-items: center; gap: var(--pf-space-2); padding: var(--pf-space-3) 0;
              border-top: 1px solid var(--line); }
   .src-row:first-of-type { border-top: 0; margin-top: 4px; }
   .src-mark { width: 30px; height: 30px; border-radius: 8px; flex: none; color: #fff;
@@ -65,12 +78,13 @@
               letter-spacing: .02em; }
   .src-name { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; }
   .src-sub { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 1px; }
-  .src-money { font-size: 14px; font-weight: 650; }
-  #viz-tip { position: fixed; pointer-events: none; opacity: 0; transition: opacity .1s;
-             background: var(--text); color: #fff; font-size: 12px; padding: 6px 9px;
-             border-radius: 7px; white-space: nowrap; z-index: 60; font-family: var(--ui);
+  .src-money { font-size: 14px; font-weight: 700; }
+  #viz-tip { position: fixed; inset: 0 auto auto 0; pointer-events: none; opacity: 0; transition: opacity .1s;
+             max-width: min(300px, calc(100vw - 16px)); background: var(--text); color: #fff;
+             font-size: var(--pf-text-sm); padding: 6px 9px; border-radius: var(--pf-control-radius);
+             z-index: 60; font-family: var(--ui);
              box-shadow: 0 4px 14px rgba(16,24,40,.22); }
-  #viz-tip b { font-family: var(--mono); }
+  #viz-tip b { white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 640px) {
     /* Six months of value labels at phone width turn to mush; the bar heights
        still carry the shape, and the numbers are a tap away. */
@@ -78,100 +92,130 @@
     .plot .vaxis { font-size: 13px; }
   }
   * { box-sizing: border-box; }
-  html, body { max-width: 100%; overflow-x: hidden; }
+  html { color-scheme: light; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
     font-family: var(--ui); font-size: 15px; line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
-  /* The phone paints the status bar with the manifest's theme_color, so a white
-     header sat under a band of amber looking like a different app. Carrying that
-     amber down into the header joins the two up and gives the page a front door. */
   header {
-    background: linear-gradient(180deg, #b45309 0%, #c2620a 100%);
-    padding: 14px 20px 12px;
+    background: var(--pf-grad);
+    color: #fff;
+    padding: var(--pf-space-5) var(--page-pad);
   }
-  .head-row { display: flex; align-items: center; gap: 12px; max-width: 1180px; margin: 0 auto; }
-  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; color: #fff; }
+  .head-row {
+    display: flex; align-items: center; gap: var(--pf-space-2);
+    max-width: var(--page-max); margin: 0 auto;
+  }
+  h1 {
+    display: flex; align-items: center; gap: var(--pf-space-2);
+    font-size: clamp(1.25rem, 3.2vw, 1.875rem); margin: 0; letter-spacing: -.035em;
+  }
   /* The app mark, beside the name on every page. Sized from the heading so it
      tracks the smaller phone title without a second rule. */
   h1 .mark {
-    width: 1.15em; height: 1.15em; vertical-align: -0.22em;
-    margin-right: 8px; border-radius: 26%;
+    width: 1.25em; height: 1.25em; flex: none;
   }
+  h1 .mark > rect { fill: #fff; }
+  h1 .mark > g { fill: var(--accent); }
 
   .spacer { flex: 1; }
   header a {
-    color: #fff; text-decoration: none; font-size: 13px; font-weight: 600;
-    padding: 8px 12px; border-radius: 999px; min-height: 36px;
+    color: #fff; text-decoration: none; font-size: var(--pf-text-sm); font-weight: 650;
+    padding: var(--pf-space-2) var(--pf-space-3); border-radius: var(--pf-pill-radius); min-height: 44px;
     display: inline-flex; align-items: center;
     background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
   }
   header a:hover { background: rgba(255,255,255,.26); }
-  /* The mark is amber-on-cream by design; on the amber header it needs its own
-     light plate or it disappears into the background. */
-  h1 .mark { background: #fffbeb; padding: 2px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 16px 20px 40px; }
+  :where(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  header a:focus-visible, body #update-bar button:focus-visible { outline-color: #fff; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pf-space-4);
+    max-width: calc(var(--page-max) + var(--page-pad) * 2); margin: 0 auto;
+    padding: var(--pf-space-5) var(--page-pad) var(--pf-space-6);
+  }
+  @media (min-width: 750px) {
+    main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    main > :is(.foot, .fix, :only-child) { grid-column: 1 / -1; }
+  }
 
   .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px 16px; box-shadow: var(--shadow); margin-bottom: 10px;
+    min-width: 0; container-type: inline-size;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--pf-radius-lg);
+    padding: var(--pf-space-5); box-shadow: var(--shadow);
     /* Every card carries a tone. Default is the house indigo; the classes below
        override it, and the charts inside read the same variable, so a card and
        its chart are never two different colours by accident. */
     --tone: var(--accent); --tone-lo: var(--accent-lo);
   }
   .t-amber  { --tone: #b45309; --tone-lo: #fdf3e0; }
-  .t-indigo { --tone: #4f46e5; --tone-lo: #eef0fe; }
-  .t-violet { --tone: #6d28d9; --tone-lo: #f1ecfe; }
-  .t-teal   { --tone: #0f766e; --tone-lo: #e3f3f1; }
-  .t-green  { --tone: #0a7a4f; --tone-lo: #e6f5ee; }
-  .t-blue   { --tone: #1f6fc4; --tone-lo: #e8f1fc; }
-  .t-rose   { --tone: #b3341d; --tone-lo: #fdeeea; }
+  .t-indigo { --tone: var(--pf-indigo); --tone-lo: var(--pf-violet-lo); }
+  .t-violet { --tone: var(--accent); --tone-lo: var(--accent-lo); }
+  .t-teal   { --tone: var(--pf-teal); --tone-lo: #e3f3f1; }
+  .t-green  { --tone: var(--pos); --tone-lo: var(--pos-lo); }
+  .t-blue   { --tone: var(--pf-blue); --tone-lo: #e8f1fc; }
+  .t-rose   { --tone: var(--neg); --tone-lo: var(--neg-lo); }
+
+  /* The existing script gives the shift lead the same tone as the alerts.
+     Keep amber for alerts and make the lead the dashboard's gradient card. */
+  .card.t-amber:not(.fix) {
+    --tone: #e5cfff;
+    --tone-lo: #ffffff29;
+    --text: #fff;
+    --muted: #f4eaff;
+    --accent-lo: #ffffff38;
+    color: var(--text);
+    background: var(--pf-grad);
+    border-color: transparent;
+  }
 
   /* The label row: a tinted chip, then the name of the card in its own tone.
      The chip is what stops the page reading as a printed statement. */
-  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .card-head { display: flex; align-items: center; gap: var(--pf-space-3); margin-bottom: var(--pf-space-3); }
   .chip {
-    width: 32px; height: 32px; border-radius: 9px; flex: none;
+    width: 2.5rem; height: 2.5rem; border-radius: var(--pf-control-radius); flex: none;
     background: var(--tone-lo); color: var(--tone);
     display: grid; place-items: center;
   }
   .chip svg {
-    width: 17px; height: 17px; stroke: currentColor; fill: none;
+    width: 1.25rem; height: 1.25rem; stroke: currentColor; fill: none;
     stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
   }
-  .card-head .k { color: var(--tone); margin: 0; }
+  .card-head .k {
+    font-size: var(--pf-text-lg); font-weight: 725; line-height: 1.2;
+    color: var(--text); margin: 0; text-transform: none; letter-spacing: -.02em;
+  }
 
   .k {
-    font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
-    color: var(--muted); font-weight: 600;
+    font-size: var(--pf-text-sm); color: var(--muted); font-weight: 650;
   }
   .v {
-    font-family: var(--mono); font-variant-numeric: tabular-nums;
-    font-size: 21px; font-weight: 700; margin-top: 3px; letter-spacing: -0.02em;
+    font-size: min(clamp(1.5rem, 4vw, 2.125rem), 13cqi);
+    font-variant-numeric: tabular-nums; font-weight: 760; margin-top: var(--pf-space-1);
+    line-height: 1.1; letter-spacing: -.04em; white-space: nowrap;
   }
-  .v.hero { font-size: 34px; }
-  .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .thin { font-size: 12px; color: var(--dim); margin-top: 6px; }
-  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .v.hero { font-size: min(clamp(2rem, 5vw, 3.25rem), 13cqi); }
+  .s { font-size: var(--pf-text-sm); color: var(--muted); margin-top: var(--pf-space-1); }
+  .thin { font-size: var(--pf-text-sm); color: var(--dim); margin-top: var(--pf-space-2); }
+  .num, .thin :is(.pos, .neg) { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pos { color: var(--pos); }
   .neg { color: var(--neg); }
 
   .pill {
     display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px;
-    border-radius: 999px; background: var(--surface2); color: var(--muted);
+    border-radius: var(--pf-pill-radius); background: var(--surface2); color: var(--muted);
   }
   .pill.warn { background: var(--warn-lo); color: var(--warn); }
 
   /* Needs a minute */
-  .fix { background: var(--warn-lo); border-color: #f0dfba; }
+  .fix { background: #fffbf3; border-color: #f0dfba; }
   .fix a, .fix .row {
     display: flex; align-items: center; gap: 10px; justify-content: space-between;
-    min-height: 44px; padding: 6px 0; color: var(--warn); text-decoration: none;
+    min-height: 44px; padding: var(--pf-space-2) 0; color: var(--warn); text-decoration: none;
     border-bottom: 1px solid rgba(138,90,0,0.14);
   }
   .fix a:last-child, .fix .row:last-child { border-bottom: 0; }
+  .fix a:hover .what { text-decoration: underline; text-underline-offset: .15em; }
   .fix .what { font-size: 14px; font-weight: 600; }
   .fix .go { font-size: 18px; opacity: .55; }
 
@@ -179,21 +223,30 @@
   .bar-row { margin-top: 10px; }
   .bar-row:first-of-type { margin-top: 6px; }
   .bar-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; }
-  .bar-track { height: 8px; border-radius: 999px; background: var(--surface2); margin-top: 5px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); opacity: .75; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--tone-lo); margin-top: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--tone); opacity: .85; }
   .bar-fill.muted { background: var(--dim); opacity: .5; }
   .bar-empty {
     height: 8px; border-radius: 999px; margin-top: 5px;
     border: 1px dashed var(--border-2); background: transparent;
   }
 
-  .foot { font-size: 11px; color: var(--dim); margin-top: 14px; line-height: 1.6; }
+  .foot { font-size: var(--pf-text-sm); color: var(--dim); margin-top: var(--pf-space-2); line-height: 1.6; }
   .stale { color: var(--warn); }
 
+  /* The installed app's update banner is defined in the page with its script. */
+  body #update-bar {
+    background: var(--pf-grad); border-radius: var(--pf-radius); box-shadow: var(--pf-shadow);
+  }
+  body #update-bar button { color: var(--pf-indigo); }
+
   @media (max-width: 640px) {
-    main { padding: 12px 12px 32px; }
-    header { padding: 12px 12px 10px; }
-    .card { padding: 12px 13px; }
-    .v { font-size: 20px; }
-    .v.hero { font-size: 31px; }
+    main { padding-block-start: var(--pf-space-4); gap: var(--pf-space-3); }
+    header { padding-block: var(--pf-space-4); }
+    .card { padding: var(--pf-space-4); }
+    .chip { width: 2.125rem; height: 2.125rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vbar, #viz-tip { transition: none; }
   }
