@@ -172,12 +172,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Size figures to their cards so amounts and units stay on one line. */
+.pf-kpi, .pf-trend, .pf-strip-item, .pf-hero { container-type: inline-size; }
+.pf-v, .pf-hero-v, .pf-strip-item strong { white-space: nowrap; }
+
 .pf-v {
-  font-size: var(--pf-text-xl);
+  font-size: min(var(--pf-text-xl), 15cqi);
   font-weight: 750;
   line-height: 1.08;
   letter-spacing: -.045em;
-  overflow-wrap: anywhere;
+}
+
+@container (max-width: 10rem) {
+  .pf-kpi > .pf-ico { grid-row: auto; }
+  .pf-kpi:has(> .pf-ico) > :not(.pf-ico) { grid-column: 1 / -1; }
+}
+
+@container (width > 10rem) {
+  .pf-kpi:has(> .pf-ico) > .pf-v {
+    font-size: min(var(--pf-text-xl), calc((100cqi - 2.25rem - var(--pf-space-3)) / 6));
+  }
 }
 
 .pf-delta { color: var(--pf-muted); font-size: var(--pf-text-sm); font-weight: 650; }
@@ -200,7 +214,7 @@
 }
 
 .pf-hero-k { display: block; margin-bottom: var(--pf-space-1); font-size: var(--pf-text-base); }
-.pf-hero-v { display: block; font-size: clamp(2rem, 5vw, 3.625rem); font-weight: 750; line-height: 1.04; letter-spacing: -.055em; }
+.pf-hero-v { display: block; font-size: min(clamp(2rem, 5vw, 3.625rem), 15cqi); font-weight: 750; line-height: 1.04; letter-spacing: -.055em; }
 .pf-hero-unit { margin-inline-start: .1em; font-size: .54em; letter-spacing: -.025em; }
 .pf-hero .pf-delta { display: inline-block; margin-top: var(--pf-space-2); padding: 4px 9px; border-radius: var(--pf-pill-radius); color: #f6efff; background: #2b1b84; }
 .pf-hero .pf-delta.up { color: #154d31; background: #ccf5db; }
@@ -246,7 +260,8 @@ img.pf-hero-car {
   font-size: var(--pf-text-sm);
 }
 
-.pf-strip-item strong { display: block; color: var(--pf-text); font-size: var(--pf-text-lg); }
+.pf-strip-item strong { display: block; color: var(--pf-text); }
+.pf-trend .pf-v, .pf-strip-item strong { font-size: min(var(--pf-text-lg), 14cqi); }
 .pf-seg { max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--pf-border); border-radius: var(--pf-pill-radius); background: var(--pf-bg); }
 .pf-seg button { min-height: 36px; overflow-wrap: anywhere; }
 
@@ -331,7 +346,6 @@ svg.pf-bars { display: block; width: 100%; height: auto; overflow: visible; }
 .pf-donut-legend > :last-child { border-bottom: 0; }
 .pf-donut-legend > * > :first-child { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .pf-trend { box-shadow: none; }
-.pf-trend .pf-v { font-size: var(--pf-text-lg); }
 svg.pf-spark { display: block; width: 100%; height: 40px; margin-top: var(--pf-space-2); color: var(--pf-tone, var(--pf-violet)); }
 
 .pf-mini, .pf-table { width: 100%; border-collapse: collapse; color: var(--pf-text); font-size: var(--pf-text-sm); }
