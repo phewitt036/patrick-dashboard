@@ -175,7 +175,10 @@ Answers: 201 created, 200 updated (`{created, record}` or `{created, shift}`).
 - **One open shift** (`daily_cash_flow_one_open_shift`): sending an open shift
   while another is open answers 409 with `openShift` and `openShiftExternalId`.
 - **A shift with records on it is not deleted** (409 with the counts). Delete
-  or move its trips and expenses first.
+  or move its trips and expenses first. A shift holding DoorDash dash or active
+  time is not deleted either (409, `dashTime: true`); that time is Patforce's own.
+- **An open gig-ledger shift is never closed by Patforce.** A record pushed the old
+  way for today, while it is open, gets an untimed shift of its own.
 
 Tested by `test/ingest-gig-ledger.test.js` (`npm run test:ingest-gl`, scratch
 database with no open shift).
