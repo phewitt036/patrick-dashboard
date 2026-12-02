@@ -140,3 +140,42 @@ needed somewhere to write. Send `"createShift": true` when you mean it.
 
 Validation is the same code the record screens use, so a rule that holds when
 Patrick types a record holds when Pixit sends one.
+
+## gig-ledger: shifts, trips and expenses as a mirror
+
+Added 2026-12-01. Patrick now records his driving in gig-ledger, which copies
+his own shifts, trips and expenses here once a day (`scripts/sync-patforce.js`
+in the gig-ledger repo, run by a timer on boss). For the days it covers,
+gig-ledger is the truth: trips go on the shift gig-ledger says, and a trip
+edited or deleted there is updated or deleted here. Same key as Pixit.
+
+Needs migration `db/014_shift_external_id.sql` (adds `daily_cash_flow.external_id`).
+
+Every id must start with `gig-ledger-` (`gig-ledger-shift-<id>`,
+`gig-ledger-trip-<id>`, `gig-ledger-expense-<id>`). Anything else is a 400, so
+these doors can't change or delete Pixit's records, typed-in records or the
+Salesforce history.
+
+| Door | Does |
+|---|---|
+| `PUT /api/ingest/shifts/by-external/:id` | Create or update a shift: `shiftDate`, `clockIn`, `clockOut` (null = open), `totalShiftMiles`. Never touches dash or active time. |
+| `PUT /api/ingest/income/by-external/:id` | Create or update a trip. Same body as `POST /income`, plus `shiftExternalId`. |
+| `PUT /api/ingest/expenses/by-external/:id` | Create or update an expense. Same body as `POST /expenses`, plus `shiftExternalId`. |
+| `DELETE /api/ingest/{income,expenses,shifts}/by-external/:id` | Delete. 404 if missing. |
+| `GET /api/ingest/external?prefix=gig-ledger-&from=YYYY-MM-DD` | The ids already sent, as `{shifts, income, expenses}`, dated on or after `from`. |
+
+Answers: 201 created, 200 updated (`{created, record}` or `{created, shift}`).
+
+- **`shiftExternalId`** puts the record on that shift and skips the shift
+  rules (`shiftForDateOrOpen`, `shiftForExpense`). A shift that was never sent
+  is a 400, and nothing is written. Without it, the usual rules apply.
+- **A field left out keeps its stored value** (`occurredAt`, `isAirport`,
+  `isReservation`, `uberPoints`, as with the PATCH). To clear one, send null or
+  false.
+- **One open shift** (`daily_cash_flow_one_open_shift`): sending an open shift
+  while another is open answers 409 with `openShift` and `openShiftExternalId`.
+- **A shift with records on it is not deleted** (409 with the counts). Delete
+  or move its trips and expenses first.
+
+Tested by `test/ingest-gig-ledger.test.js` (`npm run test:ingest-gl`, scratch
+database with no open shift).

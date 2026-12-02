@@ -2020,3 +2020,4 @@ module.exports.explain = explain;
 module.exports.BadRequest = BadRequest;
 module.exports.requiredDate = requiredDate;
 module.exports.optionalNumber = optionalNumber;
+module.exports.shiftTimes = shiftTimes;

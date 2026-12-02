@@ -35,7 +35,7 @@ const { pool, withTransaction, requireDatabase } = require('../lib/db');
 const records = require('./records');
 
 const { incomeFields, expenseFields, shiftForDate, shiftForDateOrOpen, shiftForExpense, weekForDate,
-        explain, BadRequest, requiredDate, optionalNumber } = records;
+        explain, BadRequest, requiredDate, optionalNumber, shiftTimes } = records;
 
 const MAX_BATCH = 200;
 
@@ -372,6 +372,205 @@ router.patch('/income/by-external/:externalId', handle(async (req, res) => {
   if (!updated) return res.status(404).json({ error: 'No record with that externalId.' });
   const { rows } = await pool.query('select * from v_income_record where id = $1', [updated.id]);
   res.json({ updated: true, relinked: updated.relinked, record: rows[0] });
+}));
+
+// ---------------------------------------------------------------------------
+// gig-ledger: a mirror, not a stream of screenshots.
+//
+// From 2026-12-01 Patrick records his driving in gig-ledger, and gig-ledger
+// copies his own shifts, trips and expenses here once a day. For the days it
+// covers, gig-ledger is the truth: its shifts carry the clock times he tapped on
+// the phone, so a trip goes on the shift gig-ledger put it on, not on one the
+// rules above would work out. And because a trip can be edited or deleted there
+// after it was sent, every door here is create-or-update and there is a delete.
+//
+// Two fences keep this from reaching anything else:
+//   * every external id must start with gig-ledger-, so Pixit's pixit-… records,
+//     typed-in records and the Salesforce history can't be changed or deleted
+//     through these doors;
+//   * a shift update never touches DoorDash dash or active time, which gig-ledger
+//     does not track and Patforce still does.
+// ---------------------------------------------------------------------------
+
+const GL_PREFIX = 'gig-ledger-';
+
+function glId(raw, field = 'externalId') {
+  const s = String(raw ?? '').trim();
+  if (!s.startsWith(GL_PREFIX)) throw new BadRequest(`${field} must start with ${GL_PREFIX}`, field);
+  if (s.length > 255) throw new BadRequest(`${field} is too long (max 255).`, field);
+  return s;
+}
+
+/** The shift gig-ledger already sent, or a 400: a trip must never land on a guess. */
+async function shiftByExternal(client, raw) {
+  const ext = glId(raw, 'shiftExternalId');
+  const { rows } = await client.query('select id from daily_cash_flow where external_id = $1', [ext]);
+  if (!rows[0]) throw new BadRequest(`No shift with shiftExternalId ${ext}. Send the shift first.`, 'shiftExternalId');
+  return rows[0].id;
+}
+
+/**
+ * Insert, or update the row that already has this external id. Done in one
+ * statement so two sends that arrive together cannot both insert. `created`
+ * comes from xmax, which is 0 only on a freshly inserted row.
+ */
+async function upsertByExternal(client, table, ext, cols) {
+  const keys = Object.keys(cols);
+  const { rows } = await client.query(
+    `insert into ${table} (${keys.join(', ')}, external_id)
+     values (${keys.map((_, i) => `$${i + 1}`).join(', ')}, $${keys.length + 1})
+     on conflict (external_id) do update set ${keys.map(k => `${k} = excluded.${k}`).join(', ')}
+     returning id, (xmax = 0) as created`,
+    [...Object.values(cols), ext]);
+  return rows[0];
+}
+
+/** One shift may be open at a time (001_tables.sql). Say which one is in the way. */
+async function openShiftClash(e) {
+  if (e.constraint !== 'daily_cash_flow_one_open_shift') return null;
+  const { rows } = await pool.query(
+    `select record_no, external_id from daily_cash_flow
+      where clock_in is not null and clock_out is null limit 1`);
+  return rows[0] || null;
+}
+
+router.put('/shifts/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const body = req.body || {};
+  const shiftDate = requiredDate(body.shiftDate, 'shiftDate');
+  const times = shiftTimes(body);
+  const miles = optionalNumber(body.totalShiftMiles, 'totalShiftMiles', { min: 0 }) ?? 0;
+
+  let saved;
+  try {
+    saved = await withTransaction(async (client) => {
+      const weekId = await weekForDate(client, shiftDate);
+      // Dash and active time are left out of the column list on purpose, so an
+      // update keeps them and an insert takes the column default.
+      return upsertByExternal(client, 'daily_cash_flow', ext, {
+        weekly_cash_flow_id: weekId, shift_date: shiftDate,
+        clock_in: times.clock_in, clock_out: times.clock_out, total_shift_miles: miles
+      });
+    });
+  } catch (e) {
+    const open = await openShiftClash(e);
+    if (open) {
+      return res.status(409).json({
+        error: `Another shift is already open (${open.record_no}). Close it before sending an open one.`,
+        openShift: open.record_no, openShiftExternalId: open.external_id
+      });
+    }
+    throw e;
+  }
+
+  const { rows } = await pool.query('select * from v_daily_cash_flow where id = $1', [saved.id]);
+  res.status(saved.created ? 201 : 200).json({ created: saved.created, shift: rows[0] });
+}));
+
+router.put('/income/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const body = req.body || {};
+  const f = incomeFields(body);
+
+  const saved = await withTransaction(async (client) => {
+    let shiftId;
+    if (body.shiftExternalId !== undefined && body.shiftExternalId !== null && body.shiftExternalId !== '') {
+      shiftId = await shiftByExternal(client, body.shiftExternalId);
+    } else {
+      // No shift from gig-ledger (it always sends one, but the door shouldn't
+      // depend on that). Keep the link a resend already has unless the date moved,
+      // the same as the PATCH above; otherwise place it the way a push is placed.
+      const { rows: before } = await client.query(
+        'select income_date::text as d, daily_cash_flow_id from income_record where external_id = $1', [ext]);
+      shiftId = before[0] && before[0].d === String(f.income_date).slice(0, 10)
+        ? before[0].daily_cash_flow_id
+        : (await shiftForDateOrOpen(client, f.income_date, f.occurred_at)).id;
+    }
+    return upsertByExternal(client, 'income_record', ext, { ...f, daily_cash_flow_id: shiftId });
+  });
+
+  const { rows } = await pool.query('select * from v_income_record where id = $1', [saved.id]);
+  res.status(saved.created ? 201 : 200).json({ created: saved.created, record: rows[0] });
+}));
+
+router.put('/expenses/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const body = req.body || {};
+  const f = expenseFields(body);
+
+  const saved = await withTransaction(async (client) => {
+    const shiftId = body.shiftExternalId !== undefined && body.shiftExternalId !== null && body.shiftExternalId !== ''
+      ? await shiftByExternal(client, body.shiftExternalId)
+      : await shiftForExpense(client, f.expense_date);
+    return upsertByExternal(client, 'expense_record', ext, { ...f, daily_cash_flow_id: shiftId });
+  });
+
+  const { rows } = await pool.query('select * from expense_record where id = $1', [saved.id]);
+  res.status(saved.created ? 201 : 200).json({ created: saved.created, record: rows[0] });
+}));
+
+router.delete('/income/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const { rows } = await pool.query(
+    'delete from income_record where external_id = $1 returning record_no', [ext]);
+  if (!rows[0]) return res.status(404).json({ error: 'No record with that externalId.' });
+  res.json({ deleted: rows[0].record_no });
+}));
+
+router.delete('/expenses/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const { rows } = await pool.query(
+    'delete from expense_record where external_id = $1 returning record_no', [ext]);
+  if (!rows[0]) return res.status(404).json({ error: 'No record with that externalId.' });
+  res.json({ deleted: rows[0].record_no });
+}));
+
+/**
+ * A shift goes only once it is empty. The record screens' delete unlinks a
+ * shift's income and keeps it; here that would leave gig-ledger's trips sitting
+ * on no shift, so the sender is told to move or delete them first.
+ */
+router.delete('/shifts/by-external/:externalId', handle(async (req, res) => {
+  const ext = glId(req.params.externalId);
+  const result = await withTransaction(async (client) => {
+    const { rows: [shift] } = await client.query(
+      'select id, record_no from daily_cash_flow where external_id = $1 for update', [ext]);
+    if (!shift) return { status: 404 };
+    const { rows: [n] } = await client.query(
+      `select (select count(*)::int from income_record where daily_cash_flow_id = $1) as income,
+              (select count(*)::int from expense_record where daily_cash_flow_id = $1) as expenses`, [shift.id]);
+    if (n.income || n.expenses) return { status: 409, shift, n };
+    await client.query('delete from daily_cash_flow where id = $1', [shift.id]);
+    return { status: 200, shift };
+  });
+  if (result.status === 404) return res.status(404).json({ error: 'No shift with that externalId.' });
+  if (result.status === 409) {
+    return res.status(409).json({
+      error: `${result.shift.record_no} still has ${result.n.income} income and ${result.n.expenses} expense records on it.`,
+      income: result.n.income, expenses: result.n.expenses
+    });
+  }
+  res.json({ deleted: result.shift.record_no });
+}));
+
+/**
+ * What gig-ledger has already sent, so it can tell what it deleted on its side.
+ * Ids only. `from` limits each list by the record's own date.
+ */
+router.get('/external', handle(async (req, res) => {
+  const prefix = glId(req.query.prefix, 'prefix');
+  const from = req.query.from ? requiredDate(req.query.from, 'from') : null;
+  // left() rather than LIKE, so nothing in the prefix acts as a wildcard.
+  const list = async (table, dateCol) => (await pool.query(
+    `select external_id from ${table}
+      where left(external_id, length($1)) = $1
+        and ($2::date is null or ${dateCol} >= $2::date)
+      order by external_id`, [prefix, from])).rows.map(r => r.external_id);
+  res.json({
+    shifts: await list('daily_cash_flow', 'shift_date'),
+    income: await list('income_record', 'income_date'),
+    expenses: await list('expense_record', 'expense_date')
+  });
 }));
 
 // ---------------------------------------------------------------------------

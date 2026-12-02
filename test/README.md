@@ -38,6 +38,15 @@ same moment. Sets its own INGEST_KEY, writes data, does not clean up.
 
     DATABASE_URL=postgresql:///gigingest npm run test:ingest
 
+## 3b-2. gig-ledger ingest — needs a SCRATCH database with the schema and no open shift
+
+56 assertions on the doors gig-ledger mirrors Patrick's records through:
+create-or-update by externalId, shiftExternalId beating the shift rules, dash
+time surviving a shift update, the gig-ledger- prefix fence, deletes, and the
+one-open-shift rule.
+
+    DATABASE_URL=postgresql:///gigledgertest npm run test:ingest-gl
+
 ## 3c. Ride mix API — runs against ANY database with the schema
 
 51 assertions on `/api/records/ride-mix`, every expected figure worked out by
