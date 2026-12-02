@@ -2051,7 +2051,7 @@ router.get('/ride-mix', handle(async (req, res) => {
 // elapsed days and carries both shift counts, and every missing denominator is
 // null, never 0.
 
-const REPORT_PRESETS = ['this-week', 'last-week', 'this-month', 'all'];
+const REPORT_PRESETS = ['today', 'this-week', 'last-week', 'this-month', 'all'];
 // The same line the page already fades "when you earn most" bars at.
 const REPORT_FEW_RIDES = 10;
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -2089,7 +2089,13 @@ async function reportRange(query, today) {
     throw new BadRequest(`preset must be one of ${REPORT_PRESETS.join(', ')}.`, 'preset');
   }
   let grain, start, end, label;
-  if (preset === 'this-week' || preset === 'last-week') {
+  // Today is a day like any other picked day, so it gets a day's comparison (the
+  // same weekday a week before) and a day's seven points.
+  if (preset === 'today') {
+    grain = 'day';
+    start = end = today;
+    label = 'Today';
+  } else if (preset === 'this-week' || preset === 'last-week') {
     grain = 'week';
     start = mondayOf(today);
     if (preset === 'last-week') start = isoAdd(start, -7);

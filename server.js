@@ -95,7 +95,7 @@ if (PATFORCE_ONLY) {
     '<meta name="theme-color" content="#2b1b84">',
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-capable" content="yes">',
-    '<meta name="apple-mobile-web-app-title" content="Patforce">',
+    '<meta name="apple-mobile-web-app-title" content="PatForce">',
     '<script>if ("serviceWorker" in navigator) { addEventListener("load", function () { navigator.serviceWorker.register("/sw.js"); }); }</' + 'script>'
   ].join(String.fromCharCode(10));
 
@@ -154,14 +154,14 @@ if (PATFORCE_ONLY) {
   // The morning view, and the front page. Served through the same rewriter as
   // everything else so it carries the manifest, the icon and the worker.
   app.get(['/', '/dashboard', '/dashboard.html'], requireAuth,
-    patforcePage('dashboard.html', 'Patforce', 'Patforce'));
+    patforcePage('dashboard.html', 'PatForce', 'PatForce'));
 
   app.get(['/records', '/records.html'], requireAuth,
-    patforcePage('records.html', 'Patforce', 'Patforce · Gig Records'));
+    patforcePage('records.html', 'PatForce', 'PatForce · Gig Records'));
   app.get(['/login.html', '/login'],
-    patforcePage('login.html', 'Patforce', 'Patforce · Gig Records'));
+    patforcePage('login.html', 'PatForce', 'PatForce · Gig Records'));
   app.get(['/setup.html', '/setup'],
-    patforcePage('setup.html', 'Patforce Setup', 'Patforce · Passkey Setup'));
+    patforcePage('setup.html', 'PatForce Setup', 'PatForce · Passkey Setup'));
 
   // A service worker may only control paths at or below its own, so it has to be
   // served from the root even though it lives with the other Patforce assets.

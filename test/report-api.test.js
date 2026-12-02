@@ -42,6 +42,12 @@ const eq = (label, got, want) =>
   eq('a whole week is compared with the whole week before', r.prior,
      { start: '2025-10-06', end: '2025-10-12', label: 'last week' });
 
+  r = await reportRange({ preset: 'today' }, '2025-10-15');
+  eq('today is that one day, against the same weekday a week before',
+     [r.grain, r.label, r.start, r.end, r.elapsedDays, r.prior],
+     ['day', 'Today', '2025-10-15', '2025-10-15', 1,
+      { start: '2025-10-08', end: '2025-10-08', label: 'the same weekday a week before' }]);
+
   r = await reportRange({ preset: 'last-week' }, '2025-10-15');
   eq('last week', [r.start, r.end, r.elapsedDays, r.prior.start, r.prior.end, r.prior.label],
      ['2025-10-06', '2025-10-12', 7, '2025-09-29', '2025-10-05', 'the week before']);

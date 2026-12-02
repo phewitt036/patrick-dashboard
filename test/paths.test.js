@@ -215,7 +215,7 @@ const TRAVERSAL = [
     for (const p of ['/', '/dashboard', '/records', '/LOGIN.HTML']) {
       const r = await send(pfPort, p, { session: true });
       check(`${p} is the Patforce page`,
-            r.status === 200 && r.body.includes('<title>Patforce</title>'), show(r));
+            r.status === 200 && r.body.includes('<title>PatForce</title>'), show(r));
     }
     for (const p of ['/login.html', '/setup.html', '/sw.js', '/favicon.svg',
                      '/patforce/manifest.webmanifest', '/patforce/icon-192.png']) {

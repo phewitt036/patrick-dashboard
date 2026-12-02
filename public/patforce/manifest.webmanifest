@@ -1,6 +1,6 @@
 {
-  "name": "Patforce",
-  "short_name": "Patforce",
+  "name": "PatForce",
+  "short_name": "PatForce",
   "description": "Gig delivery income records",
   "id": "/records",
   "start_url": "/",

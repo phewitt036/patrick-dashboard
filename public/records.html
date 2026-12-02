@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Patforce</title>
+<title>PatForce</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/patforce/theme.css">
 <link rel="stylesheet" href="/patforce/records.css">
@@ -373,7 +373,7 @@
   // The period is a preset (the chips: this week, last week, this month, all
   // time) or a day, week or month picked from the range bar. A link from before
   // the redesign carries grain and date, and still opens that period.
-  const REPORT_PRESETS = ['this-week', 'last-week', 'this-month', 'all'];
+  const REPORT_PRESETS = ['today', 'this-week', 'last-week', 'this-month', 'all'];
   const REPORT_DEFAULT = 'this-week';
   const startGrain = ['day', 'week', 'month'].includes(startup.get('grain')) ? startup.get('grain') : null;
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(startup.get('date') || '') ? startup.get('date') : null;
@@ -514,7 +514,7 @@
       const width = Math.ceil(node.getBoundingClientRect().width);
       const pad = 20;
       const title = document.createElement('div');
-      title.textContent = 'Patforce report  ·  saved ' + new Date().toLocaleString('en-US',
+      title.textContent = 'PatForce report  ·  saved ' + new Date().toLocaleString('en-US',
         { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
       const wrap = document.createElement('div');
       wrap.style.cssText = `position:absolute;left:-100000px;top:0;width:${width + pad * 2}px;` +
@@ -1088,11 +1088,11 @@
     };
     draw();
     // Uber's Trip Details screen prints no time, so most hours are when the
-    // screenshot reached Patforce that day - sent as the trip ends, a few minutes
+    // screenshot reached PatForce that day - sent as the trip ends, a few minutes
     // late. Said up front with both counts, since the chart rests on it.
     const how = [
       when.timed ? `${count(when.timed)} by the time on the screen` : null,
-      when.approx ? `${count(when.approx)} by when the screenshot reached Patforce that day, which runs a few minutes behind the ride` : null
+      when.approx ? `${count(when.approx)} by when the screenshot reached PatForce that day, which runs a few minutes behind the ride` : null
     ].filter(Boolean).join(' and ');
     box.append(head,
       !placed ? el('div', { class: 'mix-note muted', text: (since
@@ -1938,7 +1938,7 @@
      ETag the server already sends) and, if the file has changed, OFFERS a reload.
      It never forces one: a half-filled form must not vanish under him. -->
 <div id="update-bar" role="status" hidden>
-  <span>Patforce has been updated.</span>
+  <span>PatForce has been updated.</span>
   <button type="button" id="update-go">Reload</button>
 </div>
 <script>

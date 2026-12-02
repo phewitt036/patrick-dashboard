@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Patforce</title>
+<title>PatForce</title>
 <link rel="stylesheet" href="/patforce/theme.css">
 <link rel="stylesheet" href="/patforce/dashboard.css">
 </head>
@@ -18,7 +18,7 @@
         <rect x="222" y="182" width="68" height="190" rx="16"/>
         <rect x="322" y="112" width="68" height="260" rx="16"/>
       </g>
-    </svg>Patforce</h1>
+    </svg>PatForce</h1>
     <span class="spacer"></span>
     <a href="/records">Records &rarr;</a>
   </div>
@@ -695,7 +695,7 @@
     } catch (e) {
       // A page of zeroes would be indistinguishable from a very bad week.
       $('#app').replaceChildren(card([
-        K('Cannot reach Patforce'),
+        K('Cannot reach PatForce'),
         V('—'),
         S(e.message),
         el('div', { style: 'margin-top:10px' }, el('a', { href: '/records', text: 'Open the records →' }))
@@ -727,7 +727,7 @@
   }
 </style>
 <div id="update-bar" role="status" hidden>
-  <span>Patforce has been updated.</span>
+  <span>PatForce has been updated.</span>
   <button type="button" id="update-go">Reload</button>
 </div>
 <script>
