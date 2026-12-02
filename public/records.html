@@ -396,7 +396,11 @@
     rememberView();
     const seq = ++reportSeq;
 
-    const view = el('div', { class: 'pf-report-host' }, el('div', { class: 'empty', text: 'Loading…' }));
+    // data-pf-car tells PFReport which picture goes in the hero (G1, made by
+    // ChatGPT for this app; served from the repo because the page's policy
+    // allows no images from anywhere else).
+    const view = el('div', { class: 'pf-report-host', 'data-pf-car': '/patforce/img/car.webp' },
+      el('div', { class: 'empty', text: 'Loading…' }));
     // Spaced like the report's own sections above (theme.css .pf-report).
     const kept = el('div', { class: 'rpt-kept', style: 'display:grid;gap:var(--pf-space-4);margin-top:var(--pf-space-4)' });
     const body = el('div', {}, [view, kept]);
