@@ -7,6 +7,7 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/patforce/theme.css">
 <link rel="stylesheet" href="/patforce/records.css">
+<script src="/patforce/report-view.js"></script>
 </head>
 <body>
 
@@ -368,58 +369,68 @@
     }
   };
 
-  // "6 days worked" when a day held one shift each, "6 days worked · 9 shifts"
-  // when some held two. The shift count is only shown when it differs, so the
-  // caption stays short on the ordinary week.
-  const daysLine = t => {
-    const d = Number(t.days_worked), s = Number(t.shifts_worked);
-    const days = d + ' day' + (d === 1 ? '' : 's') + ' worked';
-    return s > d ? days + '  ·  ' + s + ' shifts' : days;
-  };
-
   // ------------------------------------------------------------------ report
+  // The period is a preset (the chips: this week, last week, this month, all
+  // time) or a day, week or month picked from the range bar. A link from before
+  // the redesign carries grain and date, and still opens that period.
+  const REPORT_PRESETS = ['this-week', 'last-week', 'this-month', 'all'];
+  const REPORT_DEFAULT = 'this-week';
+  const startGrain = ['day', 'week', 'month'].includes(startup.get('grain')) ? startup.get('grain') : null;
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(startup.get('date') || '') ? startup.get('date') : null;
   const report = {
-    grain: ['day', 'week', 'month'].includes(startup.get('grain')) ? startup.get('grain') : 'month',
-    date: /^\d{4}-\d{2}-\d{2}$/.test(startup.get('date') || '') ? startup.get('date') : null
+    preset: REPORT_PRESETS.includes(startup.get('preset')) ? startup.get('preset')
+          : startGrain || startDate ? null : REPORT_DEFAULT,
+    grain: startGrain || 'month',
+    date: startDate
   };
+  // A slow answer for the period he left must not draw over the one he picked.
+  let reportSeq = 0;
 
+  // The top of the tab is drawn by report-view.js (Codex's PFReport.render) from
+  // GET /report, which works out every figure; this page only fetches it and
+  // says what each control does. The sections kept from before the redesign go
+  // underneath, over exactly the same days.
   function renderReport() {
     const box = $('#report');
-    if (!report.date) report.date = (state.meta && state.meta.today) || new Date().toISOString().slice(0, 10);
+    if (!report.preset && !report.date) report.date = (state.meta && state.meta.today) || new Date().toISOString().slice(0, 10);
     rememberView();
+    const seq = ++reportSeq;
 
-    const controls = el('div', { class: 'bar' }, [
-      el('div', { class: 'grain' }, [
-        ...['day', 'week', 'month'].map(g => el('button', {
-          text: g[0].toUpperCase() + g.slice(1),
-          'aria-pressed': String(report.grain === g),
-          onclick: () => { report.grain = g; renderReport(); }
-        })),
-        el('input', {
-          type: 'date', value: report.date,
-          onchange: e => { report.date = e.target.value; renderReport(); }
-        })
-      ]),
-      el('button', {
-        class: 'save-img', text: 'Save as image',
-        title: 'The whole report as pictures, to copy, save or share (to ChatGPT, say)',
-        onclick: e => saveReportImage(body, e.currentTarget)
-      })
-    ]);
+    const view = el('div', { class: 'pf-report-host' }, el('div', { class: 'empty', text: 'Loading…' }));
+    // Spaced like the report's own sections above (theme.css .pf-report).
+    const kept = el('div', { class: 'rpt-kept', style: 'display:grid;gap:var(--pf-space-4);margin-top:var(--pf-space-4)' });
+    const body = el('div', {}, [view, kept]);
+    box.replaceChildren(body);
 
-    const body = el('div', {}, el('div', { class: 'empty', text: 'Loading…' }));
-    box.replaceChildren(controls, body);
+    const q = report.preset ? `preset=${report.preset}` : `grain=${report.grain}&date=${report.date}`;
+    api('GET', '/report?' + q).then(data => {
+      if (seq !== reportSeq) return;
+      PFReport.render(view, data, {
+        onPreset: preset => { report.preset = preset; renderReport(); },
+        onRange: ({ grain, date }) => {
+          if (!['day', 'week', 'month'].includes(grain) || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
+          report.preset = null; report.grain = grain; report.date = date;
+          renderReport();
+        },
+        onSave: () => saveReportImage(body, view.querySelector('[data-pf-save]'))
+      });
+      keptSections(kept, data.period, seq);
+    }).catch(e => {
+      if (seq === reportSeq) view.replaceChildren(el('div', { class: 'empty', text: e.message }));
+    });
+  }
 
-    api('GET', `/period?grain=${report.grain}&date=${report.date}`).then(d => {
-      const t = d.totals;
-      const cards = el('div', { class: 'cards' }, [
-        card('Income', money(t.total_income), daysLine(t), 't-indigo', 'income'),
-        card('Expenses', money(t.total_expenses), null, 't-rose', 'costs'),
-        card('Net profit', money(t.net_profit), null, 't-green', 'net'),
-        card('Per shift hour', money(t.earnings_per_shift_hour), numOrDash(t.shift_hours, 2) + ' shift hrs', 't-teal', 'clock'),
-        card('Per active hour', money(t.earnings_per_active_hour), numOrDash(t.active_hours, 2) + ' active hrs', 't-violet', 'speed'),
-        card('Per mile', money(t.earnings_per_mile), numOrDash(t.shift_miles, 1) + ' miles', 't-amber', 'mile')
-      ]);
+  // By service, ride mix, airport and reservation rides, when you earn most,
+  // expenses by category, the shifts, and the bulk-import note: the report as it
+  // was before the redesign, minus the six cards PFReport now draws (the same
+  // figures: test/report-api.test.js holds them equal).
+  function keptSections(kept, p, seq) {
+    // rideMix and rideTypes name their "just this period" button after it.
+    const period = { start: p.start, end: p.end, grain: p.grain,
+                     name: report.preset ? p.label : 'This ' + p.grain };
+    kept.replaceChildren(el('div', { class: 'muted', text: 'Loading…' }));
+    api('GET', `/period?from=${p.start}&to=${p.end}`).then(d => {
+      if (seq !== reportSeq) return;
 
       // data-label is what the stacked phone layout prints in place of the
       // header row, so no column can be lost to a narrow screen.
@@ -464,15 +475,15 @@
             () => openDetail('shift', sh.id)))
         : [el('div', { class: 'muted', text: 'No shifts in this period.' })]);
 
-      const excludedNote = el('div', { class: 'thin', style: 'margin-top:18px' });
-      body.replaceChildren(
-        el('div', { class: 'rpt-h', text: d.label + '   (' + d.start + ' to ' + d.end + ')' }),
-        cards,
-        el('div', { class: 'rpt-h', text: 'By service' }), src,
-        rideMix(d),
-        rideTypes(d),
-        el('div', { class: 'rpt-h', text: 'Expenses by category' }), exp,
-        el('div', { class: 'rpt-h', text: 'Shifts' }), shifts,
+      const excludedNote = el('div', { class: 'thin' });
+      // Each kept section in a white panel, like the new ones above it.
+      const panel = (...kids) => el('section', { class: 'pf-panel rpt-panel' }, kids);
+      kept.replaceChildren(
+        panel(el('div', { class: 'rpt-h', text: 'By service' }), src),
+        panel(rideMix(period)),
+        panel(rideTypes(period)),
+        panel(el('div', { class: 'rpt-h', text: 'Expenses by category' }), exp),
+        panel(el('div', { class: 'rpt-h', text: 'Shifts' }), shifts),
         excludedNote
       );
 
@@ -485,7 +496,7 @@
           `${x.first_date} to ${x.last_date}) held on a placeholder shift with no hours. ` +
           `They are kept in the database and in reconciliation, but no rate can be drawn from them.`;
       }).catch(() => {});
-    }).catch(e => body.replaceChildren(el('div', { class: 'empty', text: e.message })));
+    }).catch(e => { if (seq === reportSeq) kept.replaceChildren(el('div', { class: 'empty', text: e.message })); });
   }
 
   // ------------------------------------------------------------ save as image
@@ -496,7 +507,7 @@
   // drawn onto a canvas and saved as PNG. Nothing leaves the phone: the picture
   // is made here and shown in a panel to copy, save or share.
   async function saveReportImage(node, button) {
-    const label = button.textContent;
+    const label = button.innerHTML;
     button.disabled = true;
     button.textContent = 'Making image…';
     try {
@@ -556,12 +567,20 @@
       // which would be parted from what they belong to.
       const top0 = wrap.getBoundingClientRect().top;
       const cuts = [];
+      // The redesign sets panels side by side on a wide screen. A cut under one
+      // of them would slice through its neighbour, so a row like that is cut
+      // under as a whole and never inside.
+      const sideBySide = n => {
+        const r = [...n.children].map(k => k.getBoundingClientRect()).filter(b => b.height);
+        return r.some((a, i) => r.slice(i + 1).some(b => a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      };
+      const NO_CUT_UNDER = ['rpt-h', 'grain', 'pf-panel-h', 'pf-chips', 'pf-report-head'];
       const collect = (n, depth) => {
         for (const kid of (n.tagName === 'TABLE' ? n.querySelectorAll('tbody > tr') : n.children)) {
           if (kid.tagName === 'THEAD') continue;
-          if (!kid.classList.contains('rpt-h') && !kid.classList.contains('grain'))
+          if (!NO_CUT_UNDER.some(c => kid.classList.contains(c)))
             cuts.push(Math.ceil(kid.getBoundingClientRect().bottom - top0));
-          if (depth < 3 && kid.getBoundingClientRect().height > maxCss / 2) collect(kid, depth + 1);
+          if (depth < 4 && kid.getBoundingClientRect().height > maxCss / 2 && !sideBySide(kid)) collect(kid, depth + 1);
         }
       };
       collect(wrap.children[1], 0);
@@ -596,7 +615,7 @@
         start = end;
       }
       const bg = getComputedStyle(document.body).backgroundColor;
-      const base = `patforce-report-${report.grain}-${report.date}`;
+      const base = 'patforce-report-' + (report.preset || `${report.grain}-${report.date}`);
       const parts = [];
       for (const [i, [y0, y1]] of pages.entries()) {
         const topPad = i ? pad : 0, botPad = i < pages.length - 1 ? pad : 0;
@@ -618,7 +637,7 @@
       alert(e.message || 'The picture could not be made.');
     } finally {
       button.disabled = false;
-      button.textContent = label;
+      button.innerHTML = label;
     }
   }
 
@@ -709,7 +728,7 @@
     const draw = () => {
       const q = rideScope.allTime ? '' : `?from=${period.start}&to=${period.end}`;
       const scope = el('div', { class: 'grain', style: 'margin-bottom:8px' },
-        [['All rides', true], ['This ' + period.grain, false]].map(([t, all]) => el('button', {
+        [['All rides', true], [period.name, false]].map(([t, all]) => el('button', {
           text: t, 'aria-pressed': String(rideScope.allTime === all),
           onclick: () => { rideScope.allTime = all; draw(); }
         })));
@@ -828,7 +847,7 @@
     const draw = () => {
       const range = mixScope.allTime ? null : { from: period.start, to: period.end };
       const scope = el('div', { class: 'grain', style: 'margin-bottom:8px' },
-        [['This ' + period.grain, false], ['All rides', true]].map(([t, all]) => el('button', {
+        [[period.name, false], ['All rides', true]].map(([t, all]) => el('button', {
           text: t, 'aria-pressed': String(mixScope.allTime === all),
           onclick: () => { mixScope.allTime = all; draw(); }
         })));
@@ -1198,38 +1217,6 @@
     ].filter(Boolean));
   }
 
-  // Line icons, matching the dashboard. Stroke-only so each takes its card's tone
-  // from currentColor; not emoji, which render differently on every device.
-  const RPT_ICONS = {
-    income:  'M12 3v18M16 7H10a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8',
-    costs:   'M3 7h18v12H3zM3 7l2-3h14l2 3M9 12h6',
-    net:     'M3 17l6-6 4 4 7-7M14 8h7v7',
-    speed:   'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM13.4 10.6 18 6M3.5 19a9 9 0 1 1 17 0',
-    clock:   'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
-    mile:    'M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'
-  };
-  const rptIcon = name => {
-    const NS = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(NS, 'svg');
-    s.setAttribute('viewBox', '0 0 24 24');
-    s.setAttribute('aria-hidden', 'true');
-    for (const d of (RPT_ICONS[name] || '').split('M').filter(Boolean)) {
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', 'M' + d);
-      s.append(p);
-    }
-    return s;
-  };
-
-  const card = (k, v, sub, tone, ic) => el('div', { class: 'card' + (tone ? ' ' + tone : '') }, [
-    el('div', { class: 'card-head' }, [
-      ic ? el('div', { class: 'chip' }, rptIcon(ic)) : null,
-      el('div', { class: 'k', text: k })
-    ].filter(Boolean)),
-    el('div', { class: 'v', text: v }),
-    sub ? el('div', { class: 's', text: sub }) : null
-  ]);
-
   const childCard = (title, right, sub, onclick) => el('div', { class: 'child', onclick }, [
     el('div', { class: 'top' }, [el('strong', { text: title }), el('span', { text: right })]),
     sub ? el('div', { class: 'muted', text: sub }) : null
@@ -1266,6 +1253,7 @@
       if (kind === 'month') {
         // A month has no record of its own; jump the Report tab at it instead.
         dlg.close();
+        report.preset = null;
         report.grain = 'month';
         report.date = id;
         selectTab('report');
@@ -1627,8 +1615,8 @@
     for (const k of ['from', 'to', 'source', 'type', 'q', 'ride', 'level', 'bonus']) if (state.filter[k]) p.set(k, state.filter[k]);
     if (state.filter.needsClockOut) p.set('needs', 'clockout');
     if (state.tab === 'report') {
-      if (report.grain !== 'month') p.set('grain', report.grain);
-      if (report.date && report.date !== (state.meta && state.meta.today)) p.set('date', report.date);
+      if (report.preset) { if (report.preset !== REPORT_DEFAULT) p.set('preset', report.preset); }
+      else { p.set('grain', report.grain); if (report.date) p.set('date', report.date); }
     }
     const qs = p.toString();
     try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '')); } catch {}

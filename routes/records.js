@@ -1635,14 +1635,23 @@ async function periodTotals(start, end) {
  * is returned alongside so a thin figure can be shown as thin.
  */
 router.get('/period', handle(async (req, res) => {
-  const grain = String(req.query.grain || 'day').toLowerCase();
-  if (!['day', 'week', 'month'].includes(grain)) {
+  // from/to is any span of days, for the report sections the redesigned Report
+  // tab keeps below its new ones: they have to cover exactly the days the new
+  // part shows, and "All time" or "last week" is no single day, week or month.
+  const ranged = req.query.from !== undefined || req.query.to !== undefined;
+  const grain = ranged ? 'range' : String(req.query.grain || 'day').toLowerCase();
+  if (!ranged && !['day', 'week', 'month'].includes(grain)) {
     throw new BadRequest('grain must be day, week or month.', 'grain');
   }
-  const date = requiredDate(req.query.date, 'date');
+  const date = ranged ? null : requiredDate(req.query.date, 'date');
 
   let start, end, label;
-  if (grain === 'day') {
+  if (ranged) {
+    start = requiredDate(req.query.from, 'from');
+    end = requiredDate(req.query.to, 'to');
+    if (end < start) throw new BadRequest('to must not be before from.', 'to');
+    label = start === end ? start : `${start} to ${end}`;
+  } else if (grain === 'day') {
     start = end = date;
     label = date;
   } else if (grain === 'week') {

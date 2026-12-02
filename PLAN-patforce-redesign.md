@@ -226,17 +226,16 @@ not redo or "simplify" them:
 | --- | --- | --- | --- | --- |
 | A1 | Claude | Move the pages' CSS into `public/patforce/*.css`, with an empty `theme.css` | — | **Done 2026-12-02.** Every element measured the same before and after; `test:paths` 337/337 |
 | A2 | Claude | `GET /api/records/report`, with tests | — | **Done 2026-12-02.** `test/report-api.test.js` 52/52 (hand-worked figures, cards equal to /period, fixture shape); records-api and ride-mix-api unchanged |
-| C1 | Codex | `theme.css` (tokens + every `pf-` class) and `design/gallery.html` | A1 | the gallery opened from the branch looks like the mockup at 1280px and 375px, no console errors |
-| C2 | Codex | restyle the other tabs, filters, tables, dialogs, toast and update bar in `records.css`, plus the header markup (gradient, logo colour) | C1 | every tab looks like the mockup's style at both widths; every feature above still there |
-| C3 | Codex | restyle the dashboard in `dashboard.css` | C1 | same check |
-| C4 | Codex | `report-view.js`: `PFReport.render()` drawing every section from `design/fixtures/report.json`, shown in the gallery | C1; the shape above (fixed now, so it can start before A2 lands) | the gallery's report matches the mockup with fixture data at both widths |
+| C1 | Codex | `theme.css` (tokens + every `pf-` class) and `design/gallery.html` | A1 | **Done 2026-12-02** (PR #13). Figures never wrap; sized to their cards |
+| C2 | Codex | restyle the other tabs, filters, tables, dialogs, toast and update bar in `records.css`, plus the header markup (gradient, logo colour) | C1 | **Done 2026-12-02** (PR #15). Page scripts byte-for-byte unchanged |
+| C3 | Codex | restyle the dashboard in `dashboard.css` | C1 | **Done 2026-12-02** (PR #14) |
+| C4 | Codex | `report-view.js`: `PFReport.render()` drawing every section from `design/fixtures/report.json`, shown in the gallery | C1; the shape above (fixed now, so it can start before A2 lands) | **Done 2026-12-02** (PR #16). Strip values ≥15px on phones; checked at 1280, 1024, 768, 640, 412, 375, 320 |
 | G1 | ChatGPT | the car: white Tesla Model Y, black rims, the same three-quarter front angle as the mockup, transparent background, WebP about 1200px wide, under 250 KB. Optional: the KPI icons as SVG | — | file in `public/patforce/img/car.webp`; until then C4 leaves the space empty |
-| A3 | Claude | wire the Report tab: chips and range bar call the API, `PFReport.render`, kept sections below, Save as image on the header's share icon, `rememberView()` keeps the preset | A2, C4 | the in-app browser at both widths with fake data; `test:browser` and `test:mix` pass |
+| A3 | Claude | wire the Report tab: chips and range bar call the API, `PFReport.render`, kept sections below, Save as image on the header's share icon, `rememberView()` keeps the preset | A2, C4 | **Done 2026-12-02.** Default preset This week; `?preset=` or `?grain=&date=` in the URL (old links still open); kept sections read `/period?from=&to=` over the same days; Save as image is PFReport's button and keeps the Copy/Save/Share panel. `test:report` 57/57, `test:mix` 51/51. `test:browser` needs the imported data, so it waits for A4 |
 | A4 | Claude | merge everything on the branch, run every suite, screenshot every tab at both widths, `careful-review` against this plan, show Patrick a local preview | C2, C3, A3, G1 | Patrick has seen it |
 | A5 | Patrick | approve the merge to `main`; Claude then merges, deploys and updates boss | A4 | |
 
-`<meta name="theme-color">` in `server.js` is still orange. Claude changes it to the header
-colour after C2.
+`<meta name="theme-color">` in `server.js` and the manifest's `theme_color` are the header's `#2b1b84` (done with A3).
 
 ## STOP AND ASK (Patrick decides)
 

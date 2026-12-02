@@ -92,7 +92,7 @@ if (PATFORCE_ONLY) {
     '<link rel="icon" href="/patforce/favicon.svg">',
     '<link rel="apple-touch-icon" href="/patforce/apple-touch-icon.png">',
     '<link rel="manifest" href="/patforce/manifest.webmanifest">',
-    '<meta name="theme-color" content="#d97706">',
+    '<meta name="theme-color" content="#2b1b84">',
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-title" content="Patforce">',

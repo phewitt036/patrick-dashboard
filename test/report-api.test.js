@@ -233,6 +233,23 @@ const eq = (label, got, want) =>
 
   eq('a bad preset is a 400', (await GET('/report?preset=fortnight')).status, 400);
 
+  // The Report tab draws its kept sections from /period over exactly the days
+  // the new part covers, which for a preset is a span, not a day/week/month.
+  console.log('--- /period over a span of days ---');
+  const span = (await GET('/period?from=2025-10-13&to=2025-10-19')).body;
+  const wk = (await GET('/period?grain=week&date=2025-10-15')).body;
+  eq('a span equal to a week gives the week\'s figures',
+     [span.totals, span.bySource, span.shifts.length, span.expensesByType],
+     [wk.totals, wk.bySource, wk.shifts.length, wk.expensesByType]);
+  eq('... and says which days it covers', [span.grain, span.label, span.start, span.end],
+     ['range', '2025-10-13 to 2025-10-19', '2025-10-13', '2025-10-19']);
+  const allSpan = (await GET(`/period?from=${all.period.start}&to=${all.period.end}`)).body.totals;
+  eq('all time as a span matches the report\'s cards', all.kpis.map(x => x.value),
+     [allSpan.total_income, allSpan.total_expenses, allSpan.net_profit, allSpan.earnings_per_shift_hour,
+      allSpan.earnings_per_active_hour, allSpan.earnings_per_mile]);
+  eq('a span that ends before it starts is a 400', (await GET('/period?from=2025-10-19&to=2025-10-13')).status, 400);
+  eq('half a span is a 400', (await GET('/period?from=2025-10-13')).status, 400);
+
   server.close();
   await pool.end();
   console.log(`\n${pass} passed, ${fail} failed`);
