@@ -534,16 +534,26 @@ router.delete('/shifts/by-external/:externalId', handle(async (req, res) => {
   const ext = glId(req.params.externalId);
   const result = await withTransaction(async (client) => {
     const { rows: [shift] } = await client.query(
-      'select id, record_no from daily_cash_flow where external_id = $1 for update', [ext]);
+      `select id, record_no,
+              doordash_dash_time_hours > 0 or doordash_active_time_hours is not null as has_dash
+         from daily_cash_flow where external_id = $1 for update`, [ext]);
     if (!shift) return { status: 404 };
     const { rows: [n] } = await client.query(
       `select (select count(*)::int from income_record where daily_cash_flow_id = $1) as income,
               (select count(*)::int from expense_record where daily_cash_flow_id = $1) as expenses`, [shift.id]);
     if (n.income || n.expenses) return { status: 409, shift, n };
+    // Dash time is Patforce's own record, not gig-ledger's to throw away.
+    if (shift.has_dash) return { status: 409, shift, dash: true };
     await client.query('delete from daily_cash_flow where id = $1', [shift.id]);
     return { status: 200, shift };
   });
   if (result.status === 404) return res.status(404).json({ error: 'No shift with that externalId.' });
+  if (result.status === 409 && result.dash) {
+    return res.status(409).json({
+      error: `${result.shift.record_no} has DoorDash dash time recorded in Patforce. Move or clear it there first.`,
+      dashTime: true
+    });
+  }
   if (result.status === 409) {
     return res.status(409).json({
       error: `${result.shift.record_no} still has ${result.n.income} income and ${result.n.expenses} expense records on it.`,

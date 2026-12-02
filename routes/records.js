@@ -262,7 +262,8 @@ async function shiftForDateOrOpen(client, date, occurredAt) {
 
   // What is running right now, and whether it belongs to this record's day.
   const { rows: openRows } = await client.query(
-    `select id, record_no, shift_date = $1::date as same_day
+    `select id, record_no, shift_date = $1::date as same_day,
+            coalesce(left(external_id, 11) = 'gig-ledger-', false) as from_gig_ledger
        from daily_cash_flow
       where clock_in is not null and clock_out is null and not is_placeholder
       limit 1`, [date]);
@@ -314,6 +315,19 @@ async function shiftForDateOrOpen(client, date, occurredAt) {
       id: finished[0].id, createdShift: false, closedAbandoned: null,
       joinedClosed: finished[0].record_no
     };
+  }
+
+  // The open shift came from gig-ledger (2026-12-01), whose clock times are the
+  // truth: closing it here would zero its hours and the next sync would be
+  // refused trying to reopen it. So it stays open, and this record gets an
+  // untimed shift for today instead - no clock-in, so it doesn't compete for the
+  // one open slot. Every other case below is unchanged.
+  if (open && open.from_gig_ledger) {
+    const weekId = await weekForDate(client, date);
+    const { rows } = await client.query(
+      `insert into daily_cash_flow (weekly_cash_flow_id, shift_date)
+       values ($1, $2) returning id`, [weekId, date]);
+    return { id: rows[0].id, createdShift: true, openedNow: false, closedAbandoned: null };
   }
 
   let closedAbandoned = null;

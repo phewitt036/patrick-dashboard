@@ -183,7 +183,14 @@ const DAY = '2026-11-20';
   eq('second trip delete', (await del(`/income/by-external/${T5}`)).status, 200);
   eq('expense delete', (await del(`/expenses/by-external/${E1}`)).status, 200);
   eq('deleting it again is a 404', (await del(`/expenses/by-external/${E1}`)).status, 404);
-  eq('the empty shift can go', (await del(`/shifts/by-external/${S1}`)).status, 200);
+  r = await del(`/shifts/by-external/${S1}`);
+  eq('an empty shift with dash time on it is not deleted', r.status, 409);
+  eq('and says why', r.body.dashTime, true);
+  row = await one('select count(*)::int as n from daily_cash_flow where external_id = $1', [S1]);
+  eq('the shift and its dash time are still there', row.n, 1);
+  await db.query(
+    'update daily_cash_flow set doordash_dash_time_hours = 0, doordash_active_time_hours = null where external_id = $1', [S1]);
+  eq('once the dash time is cleared the empty shift can go', (await del(`/shifts/by-external/${S1}`)).status, 200);
   row = await one('select count(*)::int as n from daily_cash_flow where id = $1', [typed.id]);
   eq('the typed-in shift is untouched', row.n, 1);
 
@@ -194,6 +201,19 @@ const DAY = '2026-11-20';
   r = await put(`/shifts/by-external/${O2}`, { shiftDate: '2026-11-22', clockIn: '2026-11-22T14:00:00Z' });
   eq('a second open shift answers 409', r.status, 409);
   eq('naming the one in the way', r.body.openShiftExternalId, O1);
+
+  // A record pushed the old way for today, while gig-ledger's shift from an
+  // earlier day is still open. Patforce used to close the open shift at its own
+  // clock-in (zero hours); a gig-ledger shift must be left alone instead.
+  const todayChicago = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+  r = await call('POST', '/income', { incomeDate: todayChicago, source: 'Uber', amount: 4, externalId: `px-today-${run}` });
+  eq('a push for today still lands', r.status, 201);
+  row = await one('select clock_out from daily_cash_flow where external_id = $1', [O1]);
+  eq('the open gig-ledger shift is not closed', row.clock_out, null);
+  row = await one(
+    `select d.clock_in, d.external_id from income_record i join daily_cash_flow d on d.id = i.daily_cash_flow_id
+      where i.external_id = $1`, [`px-today-${run}`]);
+  eq('the record gets an untimed shift of its own', [row.clock_in, row.external_id], [null, null]);
   r = await put(`/shifts/by-external/${O1}`, { shiftDate: '2026-11-21', clockIn: '2026-11-21T14:00:00Z', clockOut: '2026-11-21T22:00:00Z' });
   eq('closing the first answers 200', r.status, 200);
   r = await put(`/shifts/by-external/${O2}`, { shiftDate: '2026-11-22', clockIn: '2026-11-22T14:00:00Z' });
