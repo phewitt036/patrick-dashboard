@@ -525,6 +525,11 @@
         `padding:${pad}px;background:${getComputedStyle(document.body).backgroundColor};`;
       title.style.cssText = 'font:600 15px var(--ui);color:var(--text);margin-bottom:12px';
       wrap.append(title, node.cloneNode(true));
+      // The Save button sits inside the report and would be drawn mid-click,
+      // saying "Making image…". It is taken out here, before anything is
+      // measured, so the header closes up around the title and every cut below
+      // is worked out on the picture as it will be drawn.
+      for (const b of wrap.querySelectorAll('[data-pf-save]')) b.remove();
       document.body.append(wrap);
 
       // Copy computed styles from the live page onto the off-screen copy, element
@@ -591,9 +596,6 @@
       wrap.remove();
       copy.style.position = 'static';
       copy.style.left = '0';
-      // The Save button sits inside the report now, and would be drawn saying
-      // "Making image…". Hidden rather than removed, so nothing moves.
-      for (const b of copy.querySelectorAll('[data-pf-save]')) b.style.visibility = 'hidden';
       // A picture drawn through an SVG may not fetch anything, so the hero's car
       // came out as an empty box. Each image is written into the copy as data
       // instead; one that cannot be read is left out rather than drawn broken.
