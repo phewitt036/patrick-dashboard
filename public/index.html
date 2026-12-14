@@ -933,7 +933,7 @@
       <button class="mining-refresh" onclick="loadFan()">↻ Refresh</button>
     </div>
 
-    <div class="mining-rig-label" style="margin-top:20px;">pihole Ice Tower</div>
+    <div class="mining-rig-label" style="margin-top:20px;">octoprint Ice Tower (garage Pi)</div>
     <div class="mining-grid">
       <div class="mining-stat"><div class="mining-stat-val fan-val" id="pihole-ice-temp">—</div><div class="mining-stat-label">CPU Temp</div></div>
       <div class="mining-stat"><div class="mining-stat-val" id="pihole-ice-fan">—</div><div class="mining-stat-label">Fan</div></div>
@@ -1409,7 +1409,8 @@
   // trip. Measured on the new sensor: 42C idle, 70C at sustained 100% CPU.
   const NODE_META = {
     pimax:  { desc: 'Raspberry Pi 5 · Pironman', tempMax: 85, tempWarn: 70, tempCrit: 80 },
-    pihole: { desc: 'Raspberry Pi 4 · ICE Tower', tempMax: 85, tempWarn: 70, tempCrit: 80 },
+    // "octoprint" was "pihole" until 2026-12-14; the Pi stopped doing DNS in 2026-09.
+    octoprint: { desc: 'Raspberry Pi 4 · OctoPrint (garage)', tempMax: 85, tempWarn: 70, tempCrit: 80 },
     // bee's figure is x86_pkg_temp, the real Intel package sensor (zone 0 on that box is an
     // ACPI stub stuck near 28C). The N100 throttles at 105C, so its scale runs higher than
     // the Pis'. Measured 35C idle. Its Disk gauge is the Proxmox root LV, not the thin pool
@@ -1694,7 +1695,7 @@
 
   async function loadPiholeFan() {
     try {
-      const res = await fetch('/api/pimax/fan/pihole');
+      const res = await fetch('/api/pimax/fan/octoprint');
       const d = await res.json();
       if (!d.success) throw new Error(d.error);
       document.getElementById('pihole-ice-temp').textContent = d.temp != null ? `${d.temp.toFixed(1)}°C` : '—';
@@ -1725,7 +1726,7 @@
   async function setPiholeFan(mode) {
     document.getElementById('pihole-ice-status').textContent = 'setting...';
     try {
-      await fetch('/api/pimax/fan/pihole', {
+      await fetch('/api/pimax/fan/octoprint', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode })
